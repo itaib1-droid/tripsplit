@@ -139,7 +139,22 @@ export type Database = {
       };
       trip_invites: ReadOnlyTable<TripInviteRow>;
       expenses: ReadOnlyTable<ExpenseRow>;
-      expense_splits: ReadOnlyTable<ExpenseSplitRow>;
+      expense_splits: {
+        Row: ExpenseSplitRow;
+        Insert: never;
+        Update: never;
+        // Declared so `select("*, expense_splits(*)")` on expenses resolves to
+        // ExpenseSplitRow[] rather than a SelectQueryError.
+        Relationships: [
+          {
+            foreignKeyName: "expense_splits_expense_id_fkey";
+            columns: ["expense_id"];
+            isOneToOne: false;
+            referencedRelation: "expenses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       settlements: ReadOnlyTable<SettlementRow>;
       activity_log: ReadOnlyTable<ActivityRow>;
       currencies: ReadOnlyTable<CurrencyRow>;
