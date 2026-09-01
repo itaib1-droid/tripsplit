@@ -1,12 +1,14 @@
 import ExpenseForm from "@/components/ExpenseForm";
 import { addExpense } from "@/app/expenses/actions";
 import { requireTripContext } from "@/lib/auth";
-import { DEFAULT_CATEGORY } from "@/lib/categories";
-import { DEFAULT_SPLIT_METHOD } from "@/lib/split";
-import { todayISO } from "@/lib/dates";
+import { getExpenseDefaults } from "@/lib/queries";
 
 export default async function NewExpensePage() {
   const { trip, people, me } = await requireTripContext();
+
+  // Last-used currency and category, the couple's usual split method, the
+  // payer defaulted to whoever is signed in, and today's date.
+  const defaults = await getExpenseDefaults(trip.id, me.id, trip.base_currency);
 
   return (
     <div className="space-y-5">
@@ -17,14 +19,7 @@ export default async function NewExpensePage() {
       <ExpenseForm
         people={people}
         baseCurrency={trip.base_currency}
-        defaults={{
-          currency: trip.base_currency,
-          category: DEFAULT_CATEGORY,
-          splitMethod: DEFAULT_SPLIT_METHOD,
-          paidBy: me.id,
-          date: todayISO(),
-          exchangeRate: "",
-        }}
+        defaults={defaults}
         action={addExpense}
         submitLabel="Add expense"
         onCancelHref="/home"

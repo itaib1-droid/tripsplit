@@ -7,9 +7,14 @@ import {
 } from "@/lib/balance";
 import type {
   ActivityRow,
+  ExpenseRow,
   ExpenseWithSplits,
   SettlementRow,
 } from "@/lib/supabase/types";
+import { DEFAULT_CATEGORY, type CategoryId } from "@/lib/categories";
+import type { CurrencyCode } from "@/lib/currencies";
+import { DEFAULT_SPLIT_METHOD, type SplitMethod } from "@/lib/split";
+import { todayISO } from "@/lib/dates";
 
 export const EXPENSE_SELECT = "*, expense_splits(*)";
 
@@ -113,4 +118,77 @@ export async function loadActivity(
     .order("created_at", { ascending: false })
     .limit(limit);
   return (data ?? []) as ActivityRow[];
+}
+
+export type ExpenseDefaults = {
+  currency: CurrencyCode;
+  category: CategoryId;
+  splitMethod: SplitMethod;
+  paidBy: string;
+  date: string;
+  exchangeRate: string;
+};
+
+const DEFAULTS_SAMPLE = 20;
+
+function mostCommon<T extends string>(values: T[], fallback: T): T {
+  if (values.length === 0) return fallback;
+  const counts = new Map<T, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+
+  let best = fallback;
+  let bestCount = 0;
+  // values[] is newest-first, so ties resolve to the most recently used.
+  for (const value of values) {
+    const count = counts.get(value) ?? 0;
+    if (count > bestCount) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+/**
+ * MVP item 8. Defaults come from the trip's own recent expenses rather than
+ * this device's storage, so "the couple's usual" holds wherever either of them
+ * logs in. The payer still defaults to whoever is holding the phone.
+ */
+export async function getExpenseDefaults(
+  tripId: string,
+  meId: string,
+  baseCurrency: CurrencyCode,
+): Promise<ExpenseDefaults> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("expenses")
+    .select("*")
+    .eq("trip_id", tripId)
+    .order("created_at", { ascending: false })
+    .limit(DEFAULTS_SAMPLE);
+
+  const recent = (data ?? []) as ExpenseRow[];
+
+  const currency = recent[0]?.currency ?? baseCurrency;
+  const category = recent[0]?.category ?? DEFAULT_CATEGORY;
+  const splitMethod = mostCommon(
+    recent.map((e) => e.split_method),
+    DEFAULT_SPLIT_METHOD,
+  );
+
+  // Reuse the last rate entered for that same currency, if any.
+  const lastRate =
+    currency === baseCurrency
+      ? ""
+      : (recent.find((e) => e.currency === currency && e.exchange_rate !== null)
+          ?.exchange_rate?.toString() ?? "");
+
+  return {
+    currency,
+    category,
+    splitMethod,
+    paidBy: meId,
+    date: todayISO(),
+    exchangeRate: lastRate,
+  };
 }
