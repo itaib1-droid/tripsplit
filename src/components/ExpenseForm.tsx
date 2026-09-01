@@ -23,6 +23,7 @@ export type ExpenseFormDefaults = {
   paidBy: string;
   date: string;
   exchangeRate: string;
+  lastRates?: Partial<Record<CurrencyCode, string>>;
 };
 
 export type ExpenseInitialValues = ExpenseFormDefaults & {
@@ -104,6 +105,19 @@ export default function ExpenseForm({
   const convertedMinor =
     isForeign && amountMinor !== null ? convertMinor(amountMinor, rate) : null;
 
+  /**
+   * Switching currency refills the rate with the last one used for it, so a
+   * USD expense on an ILS trip does not ask for the rate every single time.
+   */
+  function chooseCurrency(next: CurrencyCode) {
+    setCurrency(next);
+    if (next === baseCurrency) {
+      setRate("");
+      return;
+    }
+    setRate(defaults.lastRates?.[next] ?? initial?.exchangeRate ?? "");
+  }
+
   /** Switching method seeds sensible starting values so nothing is blank. */
   function chooseMethod(next: SplitMethod) {
     setMethod(next);
@@ -181,7 +195,7 @@ export default function ExpenseForm({
               <button
                 key={code}
                 type="button"
-                onClick={() => setCurrency(code)}
+                onClick={() => chooseCurrency(code)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                   currency === code
                     ? "bg-white text-black"

@@ -5,7 +5,7 @@ import { requireTripContext } from "@/lib/auth";
 import { minorToInputString } from "@/lib/money";
 import { getCurrency } from "@/lib/currencies";
 import { createClient } from "@/lib/supabase/server";
-import { EXPENSE_SELECT } from "@/lib/queries";
+import { EXPENSE_SELECT, getExpenseDefaults } from "@/lib/queries";
 import type { ExpenseWithSplits } from "@/lib/supabase/types";
 
 export default async function EditExpensePage({
@@ -14,7 +14,7 @@ export default async function EditExpensePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { trip, people } = await requireTripContext();
+  const { trip, people, me } = await requireTripContext();
 
   const supabase = await createClient();
   const { data } = await supabase
@@ -25,6 +25,9 @@ export default async function EditExpensePage({
 
   const expense = data as ExpenseWithSplits | null;
   if (!expense) notFound();
+
+  // Only for lastRates, so switching currency here refills the rate too.
+  const { lastRates } = await getExpenseDefaults(trip.id, me.id, trip.base_currency);
 
   const decimals = getCurrency(expense.currency).decimals;
   const splitValues = Object.fromEntries(
@@ -50,6 +53,7 @@ export default async function EditExpensePage({
           paidBy: expense.paid_by,
           date: expense.date,
           exchangeRate: expense.exchange_rate?.toString() ?? "",
+          lastRates,
         }}
         initial={{
           id: expense.id,

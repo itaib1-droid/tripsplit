@@ -127,6 +127,12 @@ export type ExpenseDefaults = {
   paidBy: string;
   date: string;
   exchangeRate: string;
+  /**
+   * Most recent manually entered rate per currency, so switching currency in
+   * the form refills the rate instead of making you retype it. Automatic rate
+   * lookup is Phase 2; remembering what you last typed is not.
+   */
+  lastRates: Partial<Record<CurrencyCode, string>>;
 };
 
 const DEFAULTS_SAMPLE = 20;
@@ -176,12 +182,13 @@ export async function getExpenseDefaults(
     DEFAULT_SPLIT_METHOD,
   );
 
-  // Reuse the last rate entered for that same currency, if any.
-  const lastRate =
-    currency === baseCurrency
-      ? ""
-      : (recent.find((e) => e.currency === currency && e.exchange_rate !== null)
-          ?.exchange_rate?.toString() ?? "");
+  // Newest-first, so the first rate seen for a currency is the latest one.
+  const lastRates: Partial<Record<CurrencyCode, string>> = {};
+  for (const e of recent) {
+    if (e.currency !== baseCurrency && e.exchange_rate !== null && !lastRates[e.currency]) {
+      lastRates[e.currency] = e.exchange_rate.toString();
+    }
+  }
 
   return {
     currency,
@@ -189,6 +196,7 @@ export async function getExpenseDefaults(
     splitMethod,
     paidBy: meId,
     date: todayISO(),
-    exchangeRate: lastRate,
+    exchangeRate: currency === baseCurrency ? "" : (lastRates[currency] ?? ""),
+    lastRates,
   };
 }
