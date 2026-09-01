@@ -20,6 +20,30 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Bottom chrome clearance.
+   Written as plain CSS rather than a Tailwind utility on purpose: these
+   values must never depend on the JIT having regenerated, and they need
+   env(safe-area-inset-bottom), which the numeric spacing scale cannot express.
+
+   --app-nav-height  : the fixed bottom nav
+   --app-fab-clear   : the floating + button (bottom: 6rem + 3.5rem tall)
+*/
+:root {
+  --app-nav-height: 5.75rem;
+  --app-fab-clear: 11rem; /* 152px of chrome + 24px breathing room */
+}
+
+.app-main {
+  padding-bottom: calc(var(--app-fab-clear) + env(safe-area-inset-bottom));
+}
+
+/* Form action rows pin just above the nav. */
+.app-actions {
+  position: sticky;
+  bottom: calc(var(--app-nav-height) + env(safe-area-inset-bottom));
+  z-index: 30;
+}
+
 /* Liquid glass surface — navbar, cards, modals, secondary buttons. */
 .liquid-glass {
   background: rgba(0, 0, 0, 0.4);

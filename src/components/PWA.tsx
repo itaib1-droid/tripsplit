@@ -27,11 +27,36 @@ export default function PWA() {
   const [showIosHint, setShowIosHint] = useState(false);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // An unregistered worker only costs offline caching; the app still runs.
-      });
+    if (!("serviceWorker" in navigator)) return;
+
+    // Never run the worker in development. Next reuses chunk FILENAMES across
+    // rebuilds in dev while the contents change, so a cache-first worker hands
+    // back a stale chunk and the app dies with ChunkLoadError — and because a
+    // worker is origin-scoped, that survives new tabs and hard reloads. Tear
+    // down anything left over from a production build on the same origin.
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
+          registrations.forEach((registration) => registration.unregister());
+        })
+        .catch(() => {});
+      if ("caches" in window) {
+        caches
+          .keys()
+          .then((keys) => {
+            keys
+              .filter((key) => key.startsWith("tripsplit-"))
+              .forEach((key) => caches.delete(key));
+          })
+          .catch(() => {});
+      }
+      return;
     }
+
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // An unregistered worker only costs offline caching; the app still runs.
+    });
   }, []);
 
   useEffect(() => {
