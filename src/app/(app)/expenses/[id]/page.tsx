@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
+import DeleteExpenseButton from "@/components/DeleteExpenseButton";
 import ExpenseForm from "@/components/ExpenseForm";
-import { deleteExpense, updateExpense } from "@/app/expenses/actions";
+import { updateExpense } from "@/app/expenses/actions";
 import { requireTripContext } from "@/lib/auth";
 import { minorToInputString } from "@/lib/money";
 import { getCurrency } from "@/lib/currencies";
@@ -73,15 +74,10 @@ export default async function EditExpensePage({
         onCancelHref="/expenses"
       />
 
-      <form action={deleteExpense}>
-        <input type="hidden" name="expense_id" value={expense.id} />
-        <button
-          type="submit"
-          className="w-full rounded-lg border border-white/20 px-6 py-3 text-sm text-gray-300 transition-colors hover:bg-white hover:text-black"
-        >
-          Delete expense
-        </button>
-      </form>
+      <DeleteExpenseButton
+        expenseId={expense.id}
+        description={expense.description}
+      />
     </div>
   );
 }

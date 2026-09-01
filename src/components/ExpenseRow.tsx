@@ -34,8 +34,24 @@ export default function ExpenseRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
             <span className="truncate font-medium">{expense.description}</span>
-            <span className="shrink-0 tabular-nums">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
               {formatMinor(expense.amount_minor, expense.currency)}
+              {/* Affordance: without it the row does not read as tappable, and
+                  edit/delete are effectively hidden. */}
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="text-gray-500"
+                aria-hidden
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
             </span>
           </div>
 
