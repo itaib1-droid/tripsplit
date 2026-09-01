@@ -137,6 +137,17 @@ export default function ExpenseForm({
     split.shares !== null &&
     (!isForeign || convertedMinor !== null);
 
+  // A disabled primary action with no explanation is a dead end. Name the one
+  // thing standing in the way, in the order the user would fix it.
+  const blockReason: string | null =
+    amountMinor === null || amountMinor <= 0
+      ? "Enter an amount to continue"
+      : isForeign && convertedMinor === null
+        ? `Enter the ${currency} to ${baseCurrency} rate to continue`
+        : split.shares === null
+          ? split.error
+          : null;
+
   return (
     <form action={formAction} className="space-y-5">
       {initial ? (
@@ -194,7 +205,7 @@ export default function ExpenseForm({
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
                 inputMode="decimal"
-                placeholder="3.70"
+                placeholder="e.g. 3.70"
                 className="w-24 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-right outline-none focus:border-white/50"
               />
             </label>
@@ -367,6 +378,9 @@ export default function ExpenseForm({
           never be something you have to scroll to find, or worse, something
           the nav is sitting on top of. */}
       <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 mt-6 border-t border-white/10 bg-black/85 px-4 py-3 backdrop-blur">
+        {blockReason && !pending ? (
+          <p className="mb-2 text-center text-xs text-gray-400">{blockReason}</p>
+        ) : null}
         <div className="flex gap-2">
           <Link
             href={onCancelHref}
