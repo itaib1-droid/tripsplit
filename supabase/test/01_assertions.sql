@@ -359,6 +359,22 @@ begin
   perform test_assert(
     (select count(*) from public.activity_log where action = 'deleted_expense') = 1,
     'deleting an expense is logged');
+
+  -- The deleted expense must leave exactly one line behind, not its whole history.
+  perform test_assert(
+    (select count(*) from public.activity_log
+      where expense_id = v_exp and action in ('added_expense', 'edited_expense')) = 0,
+    'deleting an expense clears its added/edited entries');
+  perform test_assert(
+    (select count(*) from public.activity_log
+      where expense_id = v_exp and action = 'deleted_expense') = 1,
+    'deleting an expense leaves exactly one entry');
+
+  -- The OTHER expense's history must be untouched.
+  perform test_assert(
+    (select count(*) from public.activity_log
+      where action = 'added_expense') >= 1,
+    'other expenses keep their history');
 end $$;
 
 \echo ''
