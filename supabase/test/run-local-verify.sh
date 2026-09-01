@@ -26,7 +26,8 @@ for f in \
   "$ROOT/supabase/migrations/0002_integrity.sql" \
   "$ROOT/supabase/migrations/0003_activity.sql" \
   "$ROOT/supabase/migrations/0004_policies.sql" \
-  "$ROOT/supabase/migrations/0005_rpc.sql"
+  "$ROOT/supabase/migrations/0005_rpc.sql" \
+  "$ROOT/supabase/migrations/0006_realtime.sql"
 do
   echo "--> $(basename "$f")"
   psql_run -d "$DB" -f "$f"
