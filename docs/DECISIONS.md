@@ -1,0 +1,131 @@
+# Decisions and deviations
+
+Everything here is either a question the spec left open, or a place the build
+departs from the letter of the spec. Nothing on this list was decided silently.
+
+---
+
+## Confirmed with the product owner before building
+
+### 1. Cross-currency split rounding
+
+An expense's splits are stored in the **expense's** currency, but the balance is
+stated in the trip's **base** currency. Converting each person's share
+independently rounds twice and can drift a minor unit away from the expense
+total.
+
+**Decision:** treat the expense's stored `converted_amount_minor` as the truth
+and allocate it across people in proportion to their stored `share_minor`, using
+largest-remainder. Converted shares therefore sum to the converted total
+*exactly*, always. No schema change, nothing derived is stored.
+
+Implemented in `expenseBaseShares()` in `src/lib/balance.ts`; covered by
+`src/lib/balance.test.ts`, including a 300-trip randomised invariant check.
+
+### 2. Settlement currency
+
+`settlements` carries a `currency` column but no exchange rate, while balances
+live in the base currency.
+
+**Decision:** settlements are recorded in the trip's base currency only. Exact
+by construction, no second rate to keep straight. Enforced by the
+`enforce_settlement_integrity` trigger, and `computeBalance` throws rather than
+miscount a settlement in another currency.
+
+### 3. Statistics screen
+
+Section 5 puts **Statistics** in the bottom nav; Section 4's MVP list does not
+include it.
+
+**Decision:** not built. The nav is Home | Expenses | Settings. Settings *is*
+built, because MVP items 1, 5 and 8 need it (trip name, base currency, invite
+status, log out, change password).
+
+---
+
+## Judgement calls made during the build
+
+### Base currency freezes once money exists
+
+Every expense stores a `converted_amount_minor` computed against the base
+currency at entry time. Changing the base afterwards would silently invalidate
+all of them. Section 5 lists base currency as a Settings field, so it stays
+editable — but only while the trip has no expenses or settlements. Enforced by
+the `guard_base_currency_change` trigger and reflected in the UI with an
+explanation.
+
+### All writes go through Postgres functions
+
+An expense and its splits must be written in one transaction, or the deferred
+"splits sum to the expense" constraint cannot hold — two separate PostgREST
+calls are two separate transactions. So `add_expense`, `update_expense`,
+`delete_expense`, `add_settlement`, `create_trip`, `create_invite` and
+`accept_invite` are `SECURITY DEFINER` functions that re-check membership
+themselves. Reads stay direct, under RLS, which is what Realtime needs.
+
+### Split maths runs on the server
+
+The client previews the split live as you type, but the form submits the **raw**
+inputs. The server recomputes the minor units with the same pure modules, so
+client-computed money is never trusted. The database then re-checks the total.
+
+### Two schema additions
+
+- `expenses.split_method` — Section 5 requires each row to display its split
+  method, and that is not recoverable from the stored shares (a 50/50 "custom"
+  is indistinguishable from "equal").
+- `currencies.decimals` — needed to format minor units correctly and to extend
+  to 0- or 3-decimal currencies later.
+
+### One trip per person
+
+"Multiple trips" is explicitly Phase 2, so `create_trip` and `accept_invite`
+refuse if you are already on a trip, with a clear message. Lifting this is a
+schema-free change to those two functions plus a trip picker.
+
+### Invites are links, not emails
+
+No email provider is configured, so `create_invite` returns a token and the app
+shows a copyable `/join/<token>` link. The token authorises joining; the
+two-member cap is enforced in the database either way. Anyone holding the link
+can join — matching "Person 2 signs up using that invite link" — rather than
+requiring the email to match.
+
+### Activity log is written by triggers
+
+Not by the client. A change cannot happen without being logged, and both people
+see identical history. `activity_log.created_at` uses `clock_timestamp()` so two
+entries written in one transaction still order correctly.
+
+### Service worker caches assets only
+
+Pages always go to the network. This is one couple's financial data, and a
+stale balance is worse than no balance. Offline support is Phase 2 and belongs
+in `public/sw.js` when it lands.
+
+### Tailwind v4 has no JS config
+
+The spec's `tailwind.config.js` `fontFamily` extension is expressed as
+`--font-sans` in the `@theme` block in `src/app/globals.css`. Same effect:
+`font-sans` resolves to Inter.
+
+### `index.html` → root layout
+
+The spec's Inter `<link>` tags go in `src/app/layout.tsx`'s `<head>`, since an
+App Router project has no `index.html`. The tags themselves are unchanged.
+
+### Budget is not exposed
+
+`trips.budget_minor` exists and `updateTripSettings` handles it, but the budget
+progress bar from Section 5 is not in the Section 4 MVP list, so there is no
+field for it on Settings. The action only touches the column when the form
+actually sends it, so nothing can clear a budget set elsewhere. Enabling it is
+one input.
+
+---
+
+## Known placeholders
+
+1. `public/hero.mp4` — not in the repo. Drop a rights-cleared travel clip there.
+2. Hero headline, subheading and tag copy in `src/components/Hero.tsx` — the
+   spec's placeholder wording. Swap the strings, keep the classes and timings.
