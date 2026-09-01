@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { AuthState } from "@/app/auth/actions";
 import { ErrorNote, Field, PrimaryButton, inputClass } from "./ui";
 
@@ -23,6 +23,10 @@ export default function AuthForm({
     {},
   );
 
+  // Kept in state so a failed attempt does not wipe what you typed — otherwise
+  // you cannot see which address you submitted.
+  const [email, setEmail] = useState("");
+
   return (
     <form action={formAction} className="space-y-4">
       {next ? <input type="hidden" name="next" value={next} /> : null}
@@ -36,6 +40,8 @@ export default function AuthForm({
           inputMode="email"
           required
           placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
         />
       </Field>
 
