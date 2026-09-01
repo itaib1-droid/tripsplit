@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AddExpenseButton from "@/components/AddExpenseButton";
 import BalanceStatement from "@/components/BalanceStatement";
 import ExpenseRow from "@/components/ExpenseRow";
@@ -41,6 +42,17 @@ export default async function HomePage() {
           text={statement}
           className="text-3xl font-normal md:text-4xl"
         />
+
+        {!balance.settled ? (
+          <FadeIn delay={600} duration={700}>
+            <Link
+              href="/settle"
+              className="mt-4 inline-block rounded-lg bg-white px-6 py-3 font-medium text-black transition-colors hover:bg-gray-100"
+            >
+              Settle up
+            </Link>
+          </FadeIn>
+        ) : null}
       </section>
 
       <FadeIn delay={200} duration={700}>
