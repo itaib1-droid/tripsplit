@@ -1,0 +1,223 @@
+/**
+ * Hand-written to match supabase/migrations. Keep in step with the SQL — or
+ * regenerate with `supabase gen types typescript` once the CLI is linked.
+ */
+import type { CategoryId } from "@/lib/categories";
+import type { CurrencyCode } from "@/lib/currencies";
+import type { SplitMethod } from "@/lib/split";
+
+export type SettlementMethod = "cash" | "bank_transfer" | "other";
+export type InviteStatus = "pending" | "accepted" | "expired";
+export type ActivityAction =
+  | "added_expense"
+  | "edited_expense"
+  | "deleted_expense"
+  | "settled";
+
+export type TripRow = {
+  id: string;
+  name: string;
+  base_currency: CurrencyCode;
+  budget_minor: number | null;
+  created_at: string;
+};
+
+export type PersonRow = {
+  id: string;
+  trip_id: string;
+  auth_user_id: string;
+  email: string;
+  name: string;
+  color: string;
+  member_index: number;
+  created_at: string;
+};
+
+export type TripInviteRow = {
+  id: string;
+  trip_id: string;
+  invited_email: string;
+  token: string;
+  status: InviteStatus;
+  created_at: string;
+  accepted_at: string | null;
+};
+
+export type ExpenseRow = {
+  id: string;
+  trip_id: string;
+  description: string;
+  category: CategoryId;
+  amount_minor: number;
+  currency: CurrencyCode;
+  exchange_rate: string | number | null;
+  converted_amount_minor: number | null;
+  paid_by: string;
+  split_method: SplitMethod;
+  date: string;
+  note: string | null;
+  receipt_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ExpenseSplitRow = {
+  id: string;
+  expense_id: string;
+  person_id: string;
+  share_minor: number;
+};
+
+export type SettlementRow = {
+  id: string;
+  trip_id: string;
+  from_person: string;
+  to_person: string;
+  amount_minor: number;
+  currency: CurrencyCode;
+  method: SettlementMethod;
+  date: string;
+  created_at: string;
+};
+
+export type ActivityRow = {
+  id: string;
+  trip_id: string;
+  actor_person_id: string | null;
+  action: ActivityAction;
+  summary: string;
+  created_at: string;
+};
+
+export type CurrencyRow = {
+  code: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+};
+
+/** An expense with its splits attached, as the app reads it. */
+export type ExpenseWithSplits = ExpenseRow & {
+  expense_splits: ExpenseSplitRow[];
+};
+
+export type InvitePreview = {
+  trip_name: string;
+  inviter_name: string | null;
+  invited_email: string;
+  status: InviteStatus;
+  trip_is_full: boolean;
+};
+
+/**
+ * supabase-js matches its generic schema shape structurally: each table needs
+ * Row / Insert / Update / Relationships or the whole schema degrades to never.
+ * Inserts are `never` on purpose — every write goes through an RPC in
+ * supabase/migrations/0005_rpc.sql.
+ */
+type ReadOnlyTable<Row> = {
+  Row: Row;
+  Insert: never;
+  Update: never;
+  Relationships: [];
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      trips: {
+        Row: TripRow;
+        Insert: never;
+        Update: Partial<Pick<TripRow, "name" | "budget_minor" | "base_currency">>;
+        Relationships: [];
+      };
+      people: {
+        Row: PersonRow;
+        Insert: never;
+        Update: Partial<Pick<PersonRow, "name" | "color">>;
+        Relationships: [];
+      };
+      trip_invites: ReadOnlyTable<TripInviteRow>;
+      expenses: ReadOnlyTable<ExpenseRow>;
+      expense_splits: ReadOnlyTable<ExpenseSplitRow>;
+      settlements: ReadOnlyTable<SettlementRow>;
+      activity_log: ReadOnlyTable<ActivityRow>;
+      currencies: ReadOnlyTable<CurrencyRow>;
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      create_trip: {
+        Args: {
+          p_name: string;
+          p_base_currency: string;
+          p_display_name: string;
+          p_color?: string;
+        };
+        Returns: string;
+      };
+      create_invite: {
+        Args: { p_trip_id: string; p_email: string };
+        Returns: string;
+      };
+      invite_preview: {
+        Args: { p_token: string };
+        Returns: InvitePreview[];
+      };
+      accept_invite: {
+        Args: { p_token: string; p_display_name: string; p_color?: string };
+        Returns: string;
+      };
+      add_expense: {
+        Args: {
+          p_trip_id: string;
+          p_description: string;
+          p_category: string;
+          p_amount_minor: number;
+          p_currency: string;
+          p_paid_by: string;
+          p_split_method: string;
+          p_splits: { person_id: string; share_minor: number }[];
+          p_date?: string;
+          p_note?: string | null;
+          p_exchange_rate?: string | null;
+          p_converted_amount_minor?: number | null;
+        };
+        Returns: string;
+      };
+      update_expense: {
+        Args: {
+          p_expense_id: string;
+          p_description: string;
+          p_category: string;
+          p_amount_minor: number;
+          p_currency: string;
+          p_paid_by: string;
+          p_split_method: string;
+          p_splits: { person_id: string; share_minor: number }[];
+          p_date: string;
+          p_note?: string | null;
+          p_exchange_rate?: string | null;
+          p_converted_amount_minor?: number | null;
+        };
+        Returns: string;
+      };
+      delete_expense: {
+        Args: { p_expense_id: string };
+        Returns: undefined;
+      };
+      add_settlement: {
+        Args: {
+          p_trip_id: string;
+          p_from_person: string;
+          p_to_person: string;
+          p_amount_minor: number;
+          p_method: SettlementMethod;
+          p_date?: string;
+        };
+        Returns: string;
+      };
+    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
