@@ -101,17 +101,32 @@ export async function updateTripSettings(
   if (!name) return { error: "The trip needs a name." };
   if (!isCurrencyCode(currency)) return { error: "Pick a base currency." };
 
-  let budgetMinor: number | null = null;
-  if (budgetRaw !== "") {
-    budgetMinor = parseAmountToMinor(budgetRaw, getCurrency(currency).decimals);
-    if (budgetMinor === null) return { error: "That budget is not a valid amount." };
+  // The budget field is not currently on the Settings screen (it is not in the
+  // Section 4 MVP list). Only touch the column when the form actually sends it,
+  // so a save can never silently clear a budget set elsewhere.
+  const update: {
+    name: string;
+    base_currency: typeof currency;
+    budget_minor?: number | null;
+  } = { name, base_currency: currency };
+
+  if (formData.has("budget")) {
+    if (budgetRaw === "") {
+      update.budget_minor = null;
+    } else {
+      const budgetMinor = parseAmountToMinor(
+        budgetRaw,
+        getCurrency(currency).decimals,
+      );
+      if (budgetMinor === null) {
+        return { error: "That budget is not a valid amount." };
+      }
+      update.budget_minor = budgetMinor;
+    }
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("trips")
-    .update({ name, base_currency: currency, budget_minor: budgetMinor })
-    .eq("id", tripId);
+  const { error } = await supabase.from("trips").update(update).eq("id", tripId);
 
   if (error) return { error: readableError(error) };
 
