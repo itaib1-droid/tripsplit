@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ActivityFeed from "@/components/ActivityFeed";
 import AddExpenseButton from "@/components/AddExpenseButton";
 import BalanceStatement from "@/components/BalanceStatement";
 import ExpenseRow from "@/components/ExpenseRow";
@@ -8,17 +9,16 @@ import { GlassCard } from "@/components/ui";
 import { requireTripContext } from "@/lib/auth";
 import { describeBalance } from "@/lib/balance";
 import { formatMinor } from "@/lib/money";
-import { loadBalance } from "@/lib/queries";
+import { loadActivity, loadBalance } from "@/lib/queries";
 
 const RECENT_COUNT = 5;
 
 export default async function HomePage() {
   const { trip, me, partner, people } = await requireTripContext();
-  const { expenses, balance } = await loadBalance(
-    trip.id,
-    people.map((p) => p.id),
-    trip.base_currency,
-  );
+  const [{ expenses, balance }, activity] = await Promise.all([
+    loadBalance(trip.id, people.map((p) => p.id), trip.base_currency),
+    loadActivity(trip.id, 8),
+  ]);
 
   const names = Object.fromEntries(people.map((p) => [p.id, p.name]));
   const statement = describeBalance(balance, names, (minor) =>
@@ -116,6 +116,8 @@ export default async function HomePage() {
           </FadeIn>
         )}
       </section>
+
+      <ActivityFeed activity={activity} people={people} />
 
       <AddExpenseButton />
     </div>
