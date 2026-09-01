@@ -18,8 +18,11 @@ create table if not exists public.currencies (
   decimals  smallint not null default 2 check (decimals between 0 and 4)
 );
 
+-- Symbols are written with chr() rather than as literal characters. Pasting
+-- this file into a web SQL editor can silently re-encode non-ASCII text; an
+-- all-ASCII migration cannot be corrupted in transit.
 insert into public.currencies (code, symbol, name, decimals) values
-  ('ILS', '₪', 'Israeli new shekel', 2),
+  ('ILS', chr(8362), 'Israeli new shekel', 2),  -- chr() not a literal: see note above
   ('USD', '$', 'US dollar', 2)
 on conflict (code) do nothing;
 

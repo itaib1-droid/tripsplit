@@ -26,6 +26,7 @@ MIGRATIONS=(
   "$ROOT/supabase/migrations/0004_policies.sql"
   "$ROOT/supabase/migrations/0005_rpc.sql"
   "$ROOT/supabase/migrations/0006_realtime.sql"
+  "$ROOT/supabase/migrations/0007_encoding_and_grants_fix.sql"
 )
 
 apply_migrations() {

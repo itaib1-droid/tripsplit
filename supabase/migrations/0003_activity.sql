@@ -1,4 +1,6 @@
--- TripSplit — activity log.
+-- TripSplit - activity log.
+-- Summary punctuation uses chr() rather than literal em dash / arrow, so the
+-- file stays pure ASCII and cannot be re-encoded by a web SQL editor.
 -- Written by triggers rather than by the client, so a change can never happen
 -- without being logged, and both people always see the same history.
 
@@ -29,12 +31,12 @@ begin
 
   if tg_op = 'INSERT' then
     v_action := 'added_expense';
-    v_summary := v_name || ' added ' || new.description || ' — '
+    v_summary := v_name || ' added ' || new.description || ' ' || chr(8212) || ' '
                  || public.format_minor(new.amount_minor, new.currency);
 
   elsif tg_op = 'DELETE' then
     v_action := 'deleted_expense';
-    v_summary := v_name || ' deleted ' || old.description || ' — '
+    v_summary := v_name || ' deleted ' || old.description || ' ' || chr(8212) || ' '
                  || public.format_minor(old.amount_minor, old.currency);
 
   else
@@ -42,9 +44,9 @@ begin
 
     if new.amount_minor is distinct from old.amount_minor
        or new.currency is distinct from old.currency then
-      v_summary := v_name || ' edited ' || new.description || ' — '
+      v_summary := v_name || ' edited ' || new.description || ' ' || chr(8212) || ' '
                    || public.format_minor(old.amount_minor, old.currency)
-                   || ' → ' || public.format_minor(new.amount_minor, new.currency);
+                   || ' ' || chr(8594) || ' ' || public.format_minor(new.amount_minor, new.currency);
 
     elsif new.description is distinct from old.description then
       v_summary := v_name || ' renamed ' || old.description || ' to ' || new.description;
@@ -100,7 +102,7 @@ begin
     coalesce(public.current_person_id(new.trip_id), new.from_person),
     'settled',
     coalesce(v_from, 'Someone') || ' settled up with ' || coalesce(v_to, 'someone')
-      || ' — ' || public.format_minor(new.amount_minor, new.currency)
+      || ' ' || chr(8212) || ' ' || public.format_minor(new.amount_minor, new.currency)
       || ' (' || v_method || ')'
   );
 
