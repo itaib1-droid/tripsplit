@@ -1,0 +1,381 @@
+"use client";
+
+import { useActionState, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import type { ExpenseFormState } from "@/app/expenses/actions";
+import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "@/lib/categories";
+import { CURRENCIES, CURRENCY_CODES, type CurrencyCode } from "@/lib/currencies";
+import { convertMinor, formatMinor, parseAmountToMinor } from "@/lib/money";
+import {
+  SPLIT_METHODS,
+  allocateEqually,
+  computeSplit,
+  type SplitMethod,
+} from "@/lib/split";
+import type { PersonRow } from "@/lib/supabase/types";
+import CategoryIcon from "./CategoryIcon";
+import { Avatar, ErrorNote, Field, PrimaryButton, inputClass } from "./ui";
+
+export type ExpenseFormDefaults = {
+  currency: CurrencyCode;
+  category: CategoryId;
+  splitMethod: SplitMethod;
+  paidBy: string;
+  date: string;
+  exchangeRate: string;
+};
+
+export type ExpenseInitialValues = ExpenseFormDefaults & {
+  id: string;
+  description: string;
+  amount: string;
+  note: string;
+  /** Per-person share as an editable string, in the expense currency. */
+  splitValues: Record<string, string>;
+};
+
+export default function ExpenseForm({
+  people,
+  baseCurrency,
+  defaults,
+  initial,
+  action,
+  submitLabel,
+  onCancelHref,
+  children,
+}: {
+  people: PersonRow[];
+  baseCurrency: CurrencyCode;
+  defaults: ExpenseFormDefaults;
+  initial?: ExpenseInitialValues;
+  action: (
+    state: ExpenseFormState,
+    formData: FormData,
+  ) => Promise<ExpenseFormState>;
+  submitLabel: string;
+  onCancelHref: string;
+  children?: React.ReactNode;
+}) {
+  const [state, formAction, pending] = useActionState<ExpenseFormState, FormData>(
+    action,
+    {},
+  );
+
+  const [amount, setAmount] = useState(initial?.amount ?? "");
+  const [currency, setCurrency] = useState<CurrencyCode>(
+    initial?.currency ?? defaults.currency,
+  );
+  const [category, setCategory] = useState<CategoryId>(
+    initial?.category ?? defaults.category,
+  );
+  const [paidBy, setPaidBy] = useState(initial?.paidBy ?? defaults.paidBy);
+  const [method, setMethod] = useState<SplitMethod>(
+    initial?.splitMethod ?? defaults.splitMethod,
+  );
+  const [date, setDate] = useState(initial?.date ?? defaults.date);
+  const [rate, setRate] = useState(initial?.exchangeRate ?? defaults.exchangeRate);
+  const [splitValues, setSplitValues] = useState<Record<string, string>>(
+    initial?.splitValues ?? {},
+  );
+
+  // Default the date to the device's today, not the server's.
+  useEffect(() => {
+    if (initial) return;
+    const local = new Date();
+    const localToday = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
+    setDate((current) => (current === defaults.date ? localToday : current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const decimals = CURRENCIES[currency].decimals;
+  const amountMinor = parseAmountToMinor(amount, decimals);
+  const isForeign = currency !== baseCurrency;
+
+  const orderedValues = useMemo(
+    () => people.map((p) => splitValues[p.id] ?? ""),
+    [people, splitValues],
+  );
+
+  const split = useMemo(
+    () => computeSplit(method, amountMinor ?? -1, orderedValues, decimals),
+    [method, amountMinor, orderedValues, decimals],
+  );
+
+  const convertedMinor =
+    isForeign && amountMinor !== null ? convertMinor(amountMinor, rate) : null;
+
+  /** Switching method seeds sensible starting values so nothing is blank. */
+  function chooseMethod(next: SplitMethod) {
+    setMethod(next);
+    if (next === "equal") return;
+
+    setSplitValues(() => {
+      const seeded: Record<string, string> = {};
+      if (next === "custom") {
+        const equal = allocateEqually(amountMinor ?? 0, people.length);
+        people.forEach((p, i) => {
+          seeded[p.id] = (equal[i] / 10 ** decimals).toFixed(decimals);
+        });
+      } else if (next === "percentage") {
+        const each = (100 / people.length).toFixed(2).replace(/\.00$/, "");
+        people.forEach((p) => {
+          seeded[p.id] = each;
+        });
+      } else {
+        people.forEach((p) => {
+          seeded[p.id] = "1";
+        });
+      }
+      return seeded;
+    });
+  }
+
+  const canSubmit =
+    !pending &&
+    amountMinor !== null &&
+    amountMinor > 0 &&
+    split.shares !== null &&
+    (!isForeign || convertedMinor !== null);
+
+  return (
+    <form action={formAction} className="space-y-5">
+      {initial ? (
+        <input type="hidden" name="expense_id" value={initial.id} />
+      ) : null}
+      <input type="hidden" name="category" value={category} />
+      <input type="hidden" name="paid_by" value={paidBy} />
+      <input type="hidden" name="split_method" value={method} />
+      <input type="hidden" name="currency" value={currency} />
+
+      {/* Amount — the first thing you touch. */}
+      <div className="liquid-glass rounded-xl p-4">
+        <div className="flex items-center gap-3">
+          <span className="text-3xl text-gray-500">
+            {CURRENCIES[currency].symbol}
+          </span>
+          <input
+            name="amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+            autoComplete="off"
+            autoFocus={!initial}
+            placeholder="0.00"
+            aria-label="Amount"
+            className="w-full bg-transparent text-4xl font-light outline-none placeholder:text-gray-600"
+            style={{ letterSpacing: "-0.04em" }}
+          />
+          <div className="flex shrink-0 gap-1">
+            {CURRENCY_CODES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setCurrency(code)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  currency === code
+                    ? "bg-white text-black"
+                    : "border border-white/20 text-gray-300 hover:text-white"
+                }`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isForeign ? (
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-gray-300">
+                Rate {currency} → {baseCurrency}
+              </span>
+              <input
+                name="exchange_rate"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+                inputMode="decimal"
+                placeholder="3.70"
+                className="w-24 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-right outline-none focus:border-white/50"
+              />
+            </label>
+            <p className="mt-2 text-xs text-gray-500">
+              {convertedMinor !== null
+                ? `Counts as ${formatMinor(convertedMinor, baseCurrency)} towards the balance.`
+                : "Enter the rate you actually got — it is stored with the expense."}
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <Field label="Description">
+        <input
+          className={inputClass}
+          name="description"
+          required
+          maxLength={120}
+          defaultValue={initial?.description ?? ""}
+          placeholder="Dinner"
+        />
+      </Field>
+
+      <div>
+        <span className="mb-1.5 block text-sm text-gray-300">Category</span>
+        <div className="flex flex-wrap gap-2">
+          {CATEGORY_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setCategory(id)}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs transition-colors ${
+                category === id
+                  ? "bg-white text-black"
+                  : "border border-white/20 text-gray-300 hover:text-white"
+              }`}
+            >
+              <CategoryIcon category={id} size={14} />
+              {CATEGORIES[id].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <span className="mb-1.5 block text-sm text-gray-300">Paid by</span>
+        <div className="grid grid-cols-2 gap-2">
+          {people.map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              onClick={() => setPaidBy(person.id)}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                paidBy === person.id
+                  ? "bg-white text-black"
+                  : "border border-white/20 text-gray-300 hover:text-white"
+              }`}
+            >
+              <Avatar name={person.name} color={person.color} size={20} />
+              {person.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Split method — all four preview live. */}
+      <div>
+        <span className="mb-1.5 block text-sm text-gray-300">Split</span>
+        <div className="grid grid-cols-4 gap-1.5">
+          {SPLIT_METHODS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => chooseMethod(m.id)}
+              title={m.hint}
+              className={`rounded-lg px-2 py-2 text-xs transition-colors ${
+                method === m.id
+                  ? "bg-white text-black"
+                  : "border border-white/20 text-gray-300 hover:text-white"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="liquid-glass mt-2 rounded-xl p-3">
+          <div className="space-y-2">
+            {people.map((person, index) => {
+              const share = split.shares?.[index] ?? null;
+              return (
+                <div
+                  key={person.id}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <span className="flex items-center gap-2 text-sm">
+                    <Avatar name={person.name} color={person.color} size={22} />
+                    {person.name}
+                  </span>
+
+                  <span className="flex items-center gap-2">
+                    {method !== "equal" ? (
+                      <input
+                        name={`split_${person.id}`}
+                        value={splitValues[person.id] ?? ""}
+                        onChange={(e) =>
+                          setSplitValues((prev) => ({
+                            ...prev,
+                            [person.id]: e.target.value,
+                          }))
+                        }
+                        inputMode="decimal"
+                        aria-label={`${person.name} ${method}`}
+                        className="w-20 rounded-lg border border-white/20 bg-white/5 px-2 py-1 text-right text-sm outline-none focus:border-white/50"
+                      />
+                    ) : null}
+                    {method === "percentage" ? (
+                      <span className="text-xs text-gray-500">%</span>
+                    ) : null}
+                    <span
+                      className={`min-w-20 text-right text-sm tabular-nums ${
+                        share === null ? "text-gray-600" : "text-white"
+                      }`}
+                    >
+                      {share === null ? "—" : formatMinor(share, currency)}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {split.error && amount !== "" ? (
+            <p className="mt-2 text-xs text-gray-400">{split.error}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <details className="text-sm">
+        <summary className="cursor-pointer text-gray-300">
+          Date and note
+        </summary>
+        <div className="space-y-4 pt-3">
+          <Field label="Date">
+            <input
+              className={inputClass}
+              type="date"
+              name="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Note">
+            <textarea
+              className={inputClass}
+              name="note"
+              rows={2}
+              maxLength={500}
+              defaultValue={initial?.note ?? ""}
+              placeholder="Optional"
+            />
+          </Field>
+        </div>
+      </details>
+
+      {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
+
+      <div className="flex gap-2">
+        <Link
+          href={onCancelHref}
+          className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
+        >
+          Cancel
+        </Link>
+        <PrimaryButton type="submit" disabled={!canSubmit} className="flex-1">
+          {pending ? "Saving…" : submitLabel}
+        </PrimaryButton>
+      </div>
+
+      {children}
+    </form>
+  );
+}

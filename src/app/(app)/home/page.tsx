@@ -1,3 +1,4 @@
+import AddExpenseButton from "@/components/AddExpenseButton";
 import FadeIn from "@/components/FadeIn";
 import InvitePartner from "@/components/InvitePartner";
 import { requireTripContext } from "@/lib/auth";
@@ -17,6 +18,8 @@ export default async function HomePage() {
       </FadeIn>
 
       {!partner ? <InvitePartner tripId={trip.id} /> : null}
+
+      <AddExpenseButton />
     </div>
   );
 }
