@@ -138,16 +138,21 @@ export default function SettleForm({
 
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
 
-      <div className="flex gap-2">
-        <Link
-          href="/home"
-          className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
-        >
-          Cancel
-        </Link>
-        <PrimaryButton type="submit" disabled={!valid || pending} className="flex-1">
-          {pending ? "Recording…" : "Record payment"}
-        </PrimaryButton>
+      {/* Pinned above the bottom nav: on a long form the primary action must
+          never be something you have to scroll to find, or worse, something
+          the nav is sitting on top of. */}
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 mt-6 border-t border-white/10 bg-black/85 px-4 py-3 backdrop-blur">
+        <div className="flex gap-2">
+          <Link
+            href="/home"
+            className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
+          >
+            Cancel
+          </Link>
+          <PrimaryButton type="submit" disabled={!valid || pending} className="flex-1">
+            {pending ? "Recording…" : "Record payment"}
+          </PrimaryButton>
+        </div>
       </div>
     </form>
   );
