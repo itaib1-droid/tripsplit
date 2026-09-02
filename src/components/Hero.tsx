@@ -7,12 +7,14 @@ import FadeIn from "./FadeIn";
 /**
  * Landing hero — Section 6.2.
  *
- * PLACEHOLDER (two of them, both called out in the spec):
- *  1. /hero.mp4 does not ship with the repo. Drop a short, rights-cleared
- *     travel clip at public/hero.mp4 and it plays with no code change. Until
- *     then the gradient below shows through the empty <video>.
- *  2. The headline, subheading and tag copy are the spec's placeholders.
- *     Swap the strings; keep the classes and timings exactly as they are.
+ * Background: public/hero.mp4 — aerial Bali coastline (dramatic cliffs and
+ * turquoise water), sourced from Pexels (clip 6981336, Mikhail Nilov) under the
+ * Pexels license (free, commercial use, no attribution required). Plays raw,
+ * no overlay, per the spec. The radial gradient behind it is the fallback shown
+ * while the video loads or if it cannot play.
+ *
+ * Copy (headline / subheading / tag) is easy to change — edit the strings and
+ * keep the classes and animation timings exactly as they are.
  */
 export default function Hero() {
   return (
@@ -29,7 +31,7 @@ export default function Hero() {
         loop
         muted
         playsInline
-        poster=""
+        preload="auto"
         src="/hero.mp4"
       />
 
