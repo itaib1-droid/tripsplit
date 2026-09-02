@@ -277,6 +277,55 @@ describe("computeBalance — recompute after edits", () => {
     expect(afterDelete.amountMinor).toBe(4000);
     expect(afterDelete.creditorId).toBe(DANIEL);
   });
+
+  it("recomputes total spent, who-owes-whom and the settle amount after a delete", () => {
+    // Three expenses; then delete the middle one. Every figure the UI shows —
+    // total spent, per-person paid/owed, the balance statement and the amount
+    // Settle Up prefills (= balance.amountMinor) — must reflect only the two
+    // that remain, as if the deleted one had never existed.
+    const three = [
+      expense({ id: "e1", amountMinor: 6000, paidBy: DANIEL }), // Daniel paid
+      expense({ id: "e2", amountMinor: 4000, paidBy: MAYA }),   // <- deleted
+      expense({ id: "e3", amountMinor: 2000, paidBy: DANIEL }), // Daniel paid
+    ];
+
+    const afterDelete = computeBalance(
+      PEOPLE,
+      three.filter((e) => e.id !== "e2"),
+      [],
+      "USD",
+    );
+    const fromScratch = computeBalance(
+      PEOPLE,
+      [
+        expense({ id: "e1", amountMinor: 6000, paidBy: DANIEL }),
+        expense({ id: "e3", amountMinor: 2000, paidBy: DANIEL }),
+      ],
+      [],
+      "USD",
+    );
+
+    // Identical to never having had e2 at all.
+    expect(afterDelete).toEqual(fromScratch);
+
+    // Concrete figures: Daniel paid 80, each owes 40 -> Maya owes Daniel 40.
+    expect(afterDelete.totalSpentMinor).toBe(8000);
+    expect(afterDelete.perPerson[DANIEL].paidMinor).toBe(8000);
+    expect(afterDelete.perPerson[MAYA].paidMinor).toBe(0);
+    expect(afterDelete.perPerson[DANIEL].owedMinor).toBe(4000);
+    expect(afterDelete.perPerson[MAYA].owedMinor).toBe(4000);
+    expect(afterDelete.creditorId).toBe(DANIEL);
+    expect(afterDelete.debtorId).toBe(MAYA);
+    // The amount Settle Up prefills is exactly this.
+    expect(afterDelete.amountMinor).toBe(4000);
+  });
+
+  it("returns to fully settled when the only expense is deleted", () => {
+    const afterDelete = computeBalance(PEOPLE, [], [], "USD");
+    expect(afterDelete.settled).toBe(true);
+    expect(afterDelete.totalSpentMinor).toBe(0);
+    expect(afterDelete.amountMinor).toBe(0);
+  });
 });
 
 describe("balance invariants hold over random trips", () => {

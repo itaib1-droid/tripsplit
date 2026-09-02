@@ -64,6 +64,7 @@ export default function BottomNav() {
             <Link
               key={tab.href}
               href={tab.href}
+              prefetch
               aria-current={active ? "page" : undefined}
               className={`flex flex-1 flex-col items-center gap-1 rounded-lg py-1.5 text-xs transition-colors ${
                 active ? "text-white" : "text-gray-500 hover:text-gray-300"
