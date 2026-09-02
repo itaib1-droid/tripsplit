@@ -115,28 +115,71 @@ export function AuthShell({
   footer?: React.ReactNode;
 }) {
   return (
-    <main className="relative flex min-h-[100svh] flex-col bg-[radial-gradient(120%_120%_at_20%_10%,#1c1c1c_0%,#0a0a0a_45%,#000000_100%)] px-6 pt-6 md:px-12 lg:px-16">
-      <nav className="liquid-glass flex items-center justify-between rounded-xl px-4 py-2">
-        <Link href="/" className="text-2xl font-semibold tracking-tight">
+    <main className="relative min-h-[100svh] lg:grid lg:grid-cols-2">
+      {/* Left brand panel — desktop only. Ties the sign-in flow to the landing
+          hero with the same Bali footage, so a wide screen never shows an empty
+          void beside the form. The video is inside a lg:flex container and set
+          preload="none", so phones (where the panel is hidden) never fetch it. */}
+      <aside className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(120%_120%_at_20%_10%,#2a2a2a_0%,#0d0d0d_45%,#000000_100%)]"
+        />
+        <video
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-cover opacity-90"
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="none"
+          src="/hero.mp4"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30" />
+
+        <Link href="/" className="relative text-2xl font-semibold tracking-tight">
           TripSplit
         </Link>
-      </nav>
 
-      <div className="flex flex-1 items-center justify-center py-10">
-        <div className="w-full max-w-sm">
-          <h1
-            className="mb-2 text-3xl font-normal md:text-4xl"
+        <div className="relative">
+          <h2
+            className="text-4xl font-normal xl:text-5xl"
             style={{ letterSpacing: "-0.04em" }}
           >
-            {title}
-          </h1>
-          {subtitle ? (
-            <p className="mb-6 text-sm text-gray-300">{subtitle}</p>
-          ) : (
-            <div className="mb-6" />
-          )}
-          {children}
-          {footer ? <div className="mt-6 text-sm text-gray-300">{footer}</div> : null}
+            Split expenses.
+            <br />
+            Enjoy the trip.
+          </h2>
+          <div className="liquid-glass mt-6 inline-block rounded-xl border border-white/20 px-6 py-3">
+            <span className="text-lg font-light xl:text-xl">Track. Split. Settle.</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Right / mobile: the form on the dark radial. */}
+      <div className="relative flex min-h-[100svh] flex-col bg-[radial-gradient(120%_120%_at_20%_10%,#1c1c1c_0%,#0a0a0a_45%,#000000_100%)] px-6 pt-6 md:px-12 lg:px-0">
+        <nav className="liquid-glass flex items-center justify-between rounded-xl px-4 py-2 lg:hidden">
+          <Link href="/" className="text-2xl font-semibold tracking-tight">
+            TripSplit
+          </Link>
+        </nav>
+
+        <div className="flex flex-1 items-center justify-center py-10 lg:px-12 xl:px-20">
+          <div className="w-full max-w-sm">
+            <h1
+              className="mb-2 text-3xl font-normal md:text-4xl"
+              style={{ letterSpacing: "-0.04em" }}
+            >
+              {title}
+            </h1>
+            {subtitle ? (
+              <p className="mb-6 text-sm text-gray-300">{subtitle}</p>
+            ) : (
+              <div className="mb-6" />
+            )}
+            {children}
+            {footer ? <div className="mt-6 text-sm text-gray-300">{footer}</div> : null}
+          </div>
         </div>
       </div>
     </main>
