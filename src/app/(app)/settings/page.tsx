@@ -70,6 +70,19 @@ export default async function SettingsPage() {
         <ChangePasswordForm />
       </Section>
 
+      <Section title="Export">
+        <p className="mb-3 text-sm text-gray-300">
+          Download every expense, settlement and the running balance as an Excel
+          workbook (.xlsx).
+        </p>
+        <a
+          href="/api/export"
+          className="inline-block rounded-lg bg-white px-6 py-3 font-medium text-black transition-colors hover:bg-gray-100"
+        >
+          Export to Excel
+        </a>
+      </Section>
+
       <form action={logOut}>
         <button
           type="submit"

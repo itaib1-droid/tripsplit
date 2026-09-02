@@ -162,6 +162,28 @@ export default function ExpenseForm({
     void loadLiveRate(next);
   }
 
+  /** Percentage quick-sets. The 50/50 default stays; these are one-tap shortcuts. */
+  function setPercentAllTo(personId: string) {
+    setSplitValues(() => {
+      const next: Record<string, string> = {};
+      people.forEach((p) => {
+        next[p.id] = p.id === personId ? "100" : "0";
+      });
+      return next;
+    });
+  }
+
+  function setPercentEven() {
+    const each = (100 / people.length).toFixed(2).replace(/\.00$/, "");
+    setSplitValues(() => {
+      const next: Record<string, string> = {};
+      people.forEach((p) => {
+        next[p.id] = each;
+      });
+      return next;
+    });
+  }
+
   /** Switching method seeds sensible starting values so nothing is blank. */
   function chooseMethod(next: SplitMethod) {
     setMethod(next);
@@ -383,6 +405,28 @@ export default function ExpenseForm({
         </div>
 
         <div className="liquid-glass mt-2 rounded-xl p-3">
+          {method === "percentage" ? (
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={setPercentEven}
+                className="rounded-lg border border-white/20 px-2.5 py-1 text-xs text-gray-300 transition-colors hover:bg-white hover:text-black"
+              >
+                Even 50 / 50
+              </button>
+              {people.map((person) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  onClick={() => setPercentAllTo(person.id)}
+                  className="rounded-lg border border-white/20 px-2.5 py-1 text-xs text-gray-300 transition-colors hover:bg-white hover:text-black"
+                >
+                  100% {person.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           <div className="space-y-2">
             {people.map((person, index) => {
               const share = split.shares?.[index] ?? null;
