@@ -1,4 +1,5 @@
 import BottomNav from "@/components/BottomNav";
+import VideoBackground from "@/components/VideoBackground";
 import RealtimeSync from "@/components/RealtimeSync";
 import { requireTripContext } from "@/lib/auth";
 
@@ -11,12 +12,14 @@ export default async function AppLayout({
   const { trip } = await requireTripContext();
 
   return (
-    <div className="min-h-[100svh] bg-[radial-gradient(120%_120%_at_20%_0%,#161616_0%,#0a0a0a_40%,#000000_100%)]">
+    <div className="relative min-h-[100svh]">
+      <VideoBackground />
+
       {/* On desktop the phone-width column is framed as a deliberate app panel
-          (hairline sides + faint fill) so it reads as an intentional canvas
-          rather than a lonely strip. On mobile the frame is invisible and the
-          column simply is the screen. */}
-      <div className="mx-auto min-h-[100svh] max-w-md lg:border-x lg:border-white/10 lg:bg-white/[0.015] lg:shadow-[0_0_80px_rgba(0,0,0,0.6)]">
+          over the footage. On mobile the frame is invisible and the column is
+          the screen. A faint frosted fill on desktop lifts the content off the
+          moving background for readability. */}
+      <div className="relative mx-auto min-h-[100svh] max-w-md lg:border-x lg:border-white/10 lg:bg-black/20 lg:shadow-[0_0_80px_rgba(0,0,0,0.6)] lg:backdrop-blur-[2px]">
         {/* .app-main reserves room for the nav, the + button and the iPhone
             home indicator. See globals.css. */}
         <main className="app-main px-4 pt-6">{children}</main>
