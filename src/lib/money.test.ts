@@ -70,23 +70,46 @@ describe("rateToScaled", () => {
 });
 
 describe("convertMinor", () => {
-  it("converts with half-up rounding", () => {
-    // $80.00 at 3.7 ILS/USD = ₪296.00
-    expect(convertMinor(8000, "3.7")).toBe(29600);
+  it("converts between same-decimal currencies with half-up rounding", () => {
+    // $80.00 at 3.7 ILS/USD = ₪296.00 (both 2-decimal)
+    expect(convertMinor(8000, "3.7", 2, 2)).toBe(29600);
     // $19.99 at 3.65 = 72.9635 -> 7296 agorot (half-up on the exact product)
-    expect(convertMinor(1999, "3.65")).toBe(7296);
-    expect(convertMinor(1, "0.5")).toBe(1); // 0.5 rounds up
-    expect(convertMinor(1, "0.4")).toBe(0);
-    expect(convertMinor(0, "3.7")).toBe(0);
+    expect(convertMinor(1999, "3.65", 2, 2)).toBe(7296);
+    expect(convertMinor(1, "0.5", 2, 2)).toBe(1); // 0.5 rounds up
+    expect(convertMinor(1, "0.4", 2, 2)).toBe(0);
+    expect(convertMinor(0, "3.7", 2, 2)).toBe(0);
+  });
+
+  it("defaults to 2 decimals on both sides", () => {
+    expect(convertMinor(8000, "3.7")).toBe(29600);
+  });
+
+  it("converts a 0-decimal currency into a 2-decimal one exactly", () => {
+    // 500,000 IDR (0 decimals) at 0.00017 ILS/IDR -> ₪85.00 = 8500 agorot.
+    // The naive minor*rate would give 85, off by 100x — this must not happen.
+    expect(convertMinor(500000, "0.00017", 0, 2)).toBe(8500);
+    // 10,000 JPY (0 decimals) at 0.02 ILS/JPY -> ₪200.00 = 20000 agorot
+    expect(convertMinor(10000, "0.02", 0, 2)).toBe(20000);
+  });
+
+  it("converts a 2-decimal currency into a 0-decimal one exactly", () => {
+    // ₪85.00 (8500 agorot) at 5882.35 IDR/ILS = 499,999.75 -> 500,000 IDR (0 decimals)
+    expect(convertMinor(8500, "5882.35", 2, 0)).toBe(500000);
+    // $10.00 (1000) at 150 JPY/USD -> 1500 JPY
+    expect(convertMinor(1000, "150", 2, 0)).toBe(1500);
+  });
+
+  it("converts between two 0-decimal currencies", () => {
+    // 1000 JPY at 118 IDR/JPY -> 118000 IDR
+    expect(convertMinor(1000, "118", 0, 0)).toBe(118000);
   });
 
   it("stays exact on large amounts where float multiplication would drift", () => {
-    // 1,000,000.01 units at rate 1.1 — exact answer is 110000001.1 -> 110000001
-    expect(convertMinor(100000001, "1.1")).toBe(110000001);
+    expect(convertMinor(100000001, "1.1", 2, 2)).toBe(110000001);
   });
 
   it("returns null for an unusable rate", () => {
-    expect(convertMinor(1000, "0")).toBeNull();
-    expect(convertMinor(1000, "nope")).toBeNull();
+    expect(convertMinor(1000, "0", 2, 2)).toBeNull();
+    expect(convertMinor(1000, "nope", 2, 2)).toBeNull();
   });
 });

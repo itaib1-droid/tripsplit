@@ -102,7 +102,12 @@ async function buildExpensePayload(formData: FormData) {
       } as const;
     }
 
-    const converted = convertMinor(amountMinor, resolvedRate);
+    const converted = convertMinor(
+      amountMinor,
+      resolvedRate,
+      decimals,
+      getCurrency(trip.base_currency).decimals,
+    );
     if (converted === null) {
       return { error: "That exchange rate is not usable." } as const;
     }

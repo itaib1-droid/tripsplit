@@ -115,16 +115,35 @@ export function isValidRate(rate: string | number): boolean {
 export function convertMinor(
   minor: number,
   rate: string | number,
+  sourceDecimals = 2,
+  targetDecimals = 2,
 ): number | null {
   assertMinor(minor);
   const scaled = rateToScaled(rate);
   if (scaled === null) return null;
 
   const negative = minor < 0;
-  const product = BigInt(Math.abs(minor)) * scaled;
-  const quotient = product / RATE_SCALE;
-  const remainder = product % RATE_SCALE;
-  const rounded = remainder * 2n >= RATE_SCALE ? quotient + 1n : quotient;
+
+  // converted_target_minor
+  //   = source_minor / 10^sourceDecimals   (source major)
+  //     * rate                             (target major per source major)
+  //     * 10^targetDecimals                (back to target minor)
+  // Fold the rate's own 10^6 scaling in, and do it all on BigInt so a
+  // 0-decimal currency (IDR/JPY) converting into a 2-decimal one — where the
+  // naive minor*rate is off by 100x — comes out exact.
+  const delta = targetDecimals - sourceDecimals;
+
+  let numerator = BigInt(Math.abs(minor)) * scaled;
+  let denominator = RATE_SCALE; // 10^6 from the rate
+  if (delta >= 0) {
+    numerator *= 10n ** BigInt(delta);
+  } else {
+    denominator *= 10n ** BigInt(-delta);
+  }
+
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  const rounded = remainder * 2n >= denominator ? quotient + 1n : quotient;
 
   const result = Number(rounded);
   if (!Number.isSafeInteger(result)) return null;

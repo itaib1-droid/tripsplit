@@ -140,7 +140,9 @@ export default function ExpenseForm({
   );
 
   const convertedMinor =
-    isForeign && amountMinor !== null ? convertMinor(amountMinor, rate) : null;
+    isForeign && amountMinor !== null
+      ? convertMinor(amountMinor, rate, decimals, CURRENCIES[baseCurrency].decimals)
+      : null;
 
   /**
    * Switching currency refills the rate with the last one used for it, so a
@@ -240,22 +242,19 @@ export default function ExpenseForm({
             className="w-full bg-transparent text-4xl font-light outline-none placeholder:text-gray-600"
             style={{ letterSpacing: "-0.04em" }}
           />
-          <div className="flex shrink-0 gap-1">
+          {/* Many currencies now — a dropdown rather than a row of toggles. */}
+          <select
+            aria-label="Currency"
+            value={currency}
+            onChange={(e) => chooseCurrency(e.target.value as CurrencyCode)}
+            className="shrink-0 rounded-lg border border-white/20 bg-white/5 px-2 py-1.5 text-sm font-medium text-white outline-none focus:border-white/50"
+          >
             {CURRENCY_CODES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => chooseCurrency(code)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  currency === code
-                    ? "bg-white text-black"
-                    : "border border-white/20 text-gray-300 hover:text-white"
-                }`}
-              >
-                {code}
-              </button>
+              <option key={code} value={code} className="bg-black">
+                {code} {CURRENCIES[code].symbol}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
 
         {isForeign ? (

@@ -29,6 +29,7 @@ MIGRATIONS=(
   "$ROOT/supabase/migrations/0007_encoding_and_grants_fix.sql"
   "$ROOT/supabase/migrations/0008_activity_follows_expense.sql"
   "$ROOT/supabase/migrations/0009_rate_source.sql"
+  "$ROOT/supabase/migrations/0010_currencies.sql"
 )
 
 apply_migrations() {

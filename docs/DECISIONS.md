@@ -163,3 +163,18 @@ largest-remainder (they had been mis-filled with money amounts before).
 With any filter active, the Expenses screen now shows the summed total of the
 filtered set (converted to base currency) above the list. Correct across any
 combination of filters, since it sums exactly the rows the query returned.
+
+### Any currency, live rate to the base (post-MVP, owner request)
+
+The MVP shipped ILS + USD. The owner asked for any currency with a live rate to
+the shekel. All 30 currencies Frankfurter (ECB) publishes are now available
+(migration 0010); each has a live rate to every other, so a trip can be tracked
+in and settle to whichever the couple pick — IDR included, for Bali.
+
+This surfaced and fixed a latent bug: `convertMinor` assumed source and target
+shared the same number of decimal places. That held while only ILS/USD (both
+2-decimal) existed, but a 0-decimal currency (IDR, JPY, KRW, ISK, HUF)
+converting to a 2-decimal one would have been 100x off. Conversion now scales by
+10^(targetDecimals − sourceDecimals) on BigInt and is covered by cross-decimal
+tests. `decimals` is the practical minor-unit count (0 for whole-unit money), so
+those currencies neither ask for nor show cents.
