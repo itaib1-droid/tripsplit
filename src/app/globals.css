@@ -34,7 +34,27 @@ body {
 }
 
 .app-main {
+  /* Top: clear the OS status bar / notch. In the installed PWA the content runs
+     edge-to-edge under the status bar (so the video reaches the top), so the top
+     needs an explicit inset — with a minimum, because some Android status bars
+     report a zero inset yet still overlay. In a browser tab this stays 1.5rem.
+     Bottom: room for the nav, the + button and the home indicator. */
+  padding-top: 1.5rem;
   padding-bottom: calc(var(--app-fab-clear) + env(safe-area-inset-bottom));
+}
+
+/* Same status-bar clearance for the top bars on pre-login screens. */
+.safe-top {
+  padding-top: 1.5rem;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app-main {
+    padding-top: calc(1rem + max(env(safe-area-inset-top), 1.5rem));
+  }
+  .safe-top {
+    padding-top: calc(0.5rem + max(env(safe-area-inset-top), 1.5rem));
+  }
 }
 
 /* Form action rows pin just above the nav. */

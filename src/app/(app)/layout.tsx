@@ -22,7 +22,7 @@ export default async function AppLayout({
       <div className="relative mx-auto min-h-[100svh] max-w-md lg:border-x lg:border-white/10 lg:bg-black/20 lg:shadow-[0_0_80px_rgba(0,0,0,0.6)] lg:backdrop-blur-[2px]">
         {/* .app-main reserves room for the nav, the + button and the iPhone
             home indicator. See globals.css. */}
-        <main className="app-main px-4 pt-6">{children}</main>
+        <main className="app-main px-4">{children}</main>
       </div>
       <BottomNav />
       <RealtimeSync tripId={trip.id} />

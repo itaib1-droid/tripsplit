@@ -35,7 +35,7 @@ export default function Hero() {
         src="/hero.mp4"
       />
 
-      <div className="relative flex min-h-[100svh] flex-col px-6 pt-6 md:px-12 lg:px-16">
+      <div className="safe-top relative flex min-h-[100svh] flex-col px-6 md:px-12 lg:px-16">
         <nav className="liquid-glass flex items-center justify-between rounded-xl px-4 py-2">
           <span className="text-2xl font-semibold tracking-tight">TripSplit</span>
           <Link
