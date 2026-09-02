@@ -52,6 +52,7 @@ export type ExpenseRow = {
   currency: CurrencyCode;
   exchange_rate: string | number | null;
   converted_amount_minor: number | null;
+  rate_approximate: boolean;
   paid_by: string;
   split_method: SplitMethod;
   date: string;
@@ -196,6 +197,7 @@ export type Database = {
           p_note?: string | null;
           p_exchange_rate?: string | null;
           p_converted_amount_minor?: number | null;
+          p_rate_approximate?: boolean;
         };
         Returns: string;
       };
@@ -213,6 +215,7 @@ export type Database = {
           p_note?: string | null;
           p_exchange_rate?: string | null;
           p_converted_amount_minor?: number | null;
+          p_rate_approximate?: boolean;
         };
         Returns: string;
       };

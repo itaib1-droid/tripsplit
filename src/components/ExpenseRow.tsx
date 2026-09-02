@@ -71,6 +71,11 @@ export default function ExpenseRow({
             <p className="mt-1 text-xs text-gray-500">
               {formatMinor(expense.converted_amount_minor, baseCurrency)} at{" "}
               {expense.exchange_rate}
+              {expense.rate_approximate ? (
+                <span className="ml-1 rounded border border-white/20 px-1 py-0.5 text-[10px] uppercase tracking-wide text-gray-400">
+                  approx
+                </span>
+              ) : null}
             </p>
           ) : null}
         </div>

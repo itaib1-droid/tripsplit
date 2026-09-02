@@ -8,17 +8,26 @@ import { assertMinor, parseAmountToMinor } from "./money";
 
 export type SplitMethod = "equal" | "custom" | "percentage" | "shares";
 
+/**
+ * The split methods offered in the UI. "shares" was removed; the SplitMethod
+ * type and computeSplit still handle it so any legacy row keeps rendering, but
+ * it can no longer be chosen.
+ */
 export const SPLIT_METHODS: { id: SplitMethod; label: string; hint: string }[] = [
   { id: "equal", label: "Equally", hint: "Split down the middle" },
   { id: "custom", label: "Amounts", hint: "Type each person's amount" },
   { id: "percentage", label: "Percent", hint: "e.g. 70 / 30" },
-  { id: "shares", label: "Shares", hint: "e.g. 2 : 1" },
 ];
 
 export const DEFAULT_SPLIT_METHOD: SplitMethod = "equal";
 
 export function isSplitMethod(value: string): value is SplitMethod {
   return SPLIT_METHODS.some((m) => m.id === value);
+}
+
+/** Widen to include the retired "shares" method, for reading legacy rows. */
+export function isStoredSplitMethod(value: string): value is SplitMethod {
+  return isSplitMethod(value) || value === "shares";
 }
 
 /**
@@ -178,4 +187,35 @@ export function describeSplit(method: SplitMethod): string {
     case "custom":
       return "Custom split";
   }
+}
+
+/**
+ * Rebuild the editable per-person input strings for the edit screen, from the
+ * stored money shares. Only "custom" and "percentage" have per-person inputs.
+ *
+ * For percentage we cannot recover the exact figures once they were rounded to
+ * money, so we re-derive them with largest-remainder in basis points: the
+ * result reflects the stored ratio and is guaranteed to sum to exactly 100.
+ * A legacy "shares" expense is reconstructed as custom money amounts, since
+ * shares can no longer be chosen.
+ */
+export function splitInputsFromShares(
+  storedMethod: SplitMethod,
+  shareMinors: number[],
+  moneyString: (minor: number) => string,
+): { method: SplitMethod; values: string[] } {
+  if (storedMethod === "percentage") {
+    const total = shareMinors.reduce((a, b) => a + b, 0);
+    const bps = total > 0 ? allocateByWeights(10000, shareMinors) : shareMinors.map(() => 0);
+    return {
+      method: "percentage",
+      values: bps.map((b) => (b / 100).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1")),
+    };
+  }
+  // equal / custom / legacy shares -> money amounts, method coerced to a
+  // selectable one.
+  return {
+    method: storedMethod === "equal" ? "equal" : "custom",
+    values: shareMinors.map(moneyString),
+  };
 }

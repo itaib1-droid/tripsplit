@@ -8,6 +8,8 @@ import { getCurrency, isCurrencyCode } from "@/lib/currencies";
 import { isCategoryId } from "@/lib/categories";
 import { convertMinor, isValidRate, parseAmountToMinor } from "@/lib/money";
 import { computeSplit, isSplitMethod } from "@/lib/split";
+import { fetchLiveRate } from "@/lib/fx";
+import { getExpenseDefaults } from "@/lib/queries";
 import type { SettlementMethod } from "@/lib/supabase/types";
 
 export type ExpenseFormState = { error?: string };
@@ -52,22 +54,59 @@ async function buildExpensePayload(formData: FormData) {
     return { error: split.error ?? "That split does not add up." } as const;
   }
 
-  // Cross-currency: the rate is manual for the MVP and the converted amount is
-  // computed once, here, then stored. It is never silently recomputed later.
+  // Cross-currency. The rate is resolved here, at save time, in this order:
+  //   1. an explicit override the user typed  (exact)
+  //   2. the current live rate from the FX API (exact)
+  //   3. the last rate used for this currency on this trip (approximate)
+  // Only when all three are unavailable do we ask the user to enter one. The
+  // converted amount is computed once, here, and stored; it is never silently
+  // recomputed later.
   let exchangeRate: string | null = null;
   let convertedAmountMinor: number | null = null;
+  let rateApproximate = false;
 
   if (currency !== trip.base_currency) {
-    if (!isValidRate(rateRaw)) {
+    let resolvedRate: string | null = null;
+
+    if (rateRaw !== "") {
+      // The user typed something — respect it, but it must be valid.
+      if (!isValidRate(rateRaw)) {
+        return { error: "That exchange rate is not usable." } as const;
+      }
+      resolvedRate = rateRaw;
+    } else {
+      const live = await fetchLiveRate(currency, trip.base_currency);
+      if (live) {
+        resolvedRate = live.rate;
+      } else {
+        // Live lookup failed: fall back to the last rate used for this
+        // currency on this trip, flagged approximate.
+        const { lastRates } = await getExpenseDefaults(
+          trip.id,
+          context.me.id,
+          trip.base_currency,
+        );
+        const fallback = lastRates[currency];
+        if (fallback && isValidRate(fallback)) {
+          resolvedRate = fallback;
+          rateApproximate = true;
+        }
+      }
+    }
+
+    if (!resolvedRate) {
       return {
-        error: `Enter the rate from ${currency} to ${trip.base_currency}.`,
+        error:
+          `Couldn't fetch a rate for ${currency} to ${trip.base_currency}. ` +
+          `Enter one manually to continue.`,
       } as const;
     }
-    const converted = convertMinor(amountMinor, rateRaw);
+
+    const converted = convertMinor(amountMinor, resolvedRate);
     if (converted === null) {
       return { error: "That exchange rate is not usable." } as const;
     }
-    exchangeRate = rateRaw;
+    exchangeRate = resolvedRate;
     convertedAmountMinor = converted;
   }
 
@@ -89,6 +128,7 @@ async function buildExpensePayload(formData: FormData) {
       p_note: note || null,
       p_exchange_rate: exchangeRate,
       p_converted_amount_minor: convertedAmountMinor,
+      p_rate_approximate: rateApproximate,
     },
   } as const;
 }

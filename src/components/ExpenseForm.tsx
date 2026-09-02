@@ -75,6 +75,12 @@ export default function ExpenseForm({
   );
   const [date, setDate] = useState(initial?.date ?? defaults.date);
   const [rate, setRate] = useState(initial?.exchangeRate ?? defaults.exchangeRate);
+  // How the current rate got there, for the note under the field.
+  type RateStatus = "idle" | "loading" | "live" | "manual" | "failed";
+  const [rateStatus, setRateStatus] = useState<RateStatus>(
+    initial?.exchangeRate ? "manual" : "idle",
+  );
+  const [rateDate, setRateDate] = useState<string | null>(null);
   const [splitValues, setSplitValues] = useState<Record<string, string>>(
     initial?.splitValues ?? {},
   );
@@ -85,6 +91,37 @@ export default function ExpenseForm({
     const local = new Date();
     const localToday = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
     setDate((current) => (current === defaults.date ? localToday : current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Pull today's rate from the same-origin FX proxy and fill the field, unless
+  // the user has typed their own. This is a preview and a convenience; the
+  // server fetches the authoritative rate again at save time.
+  async function loadLiveRate(from: CurrencyCode) {
+    setRateStatus("loading");
+    try {
+      const res = await fetch(
+        `/api/fx-rate?from=${from}&to=${baseCurrency}`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) throw new Error("rate unavailable");
+      const data: { rate: string; date: string } = await res.json();
+      setRate(data.rate);
+      setRateDate(data.date);
+      setRateStatus("live");
+    } catch {
+      // Leave the field empty; the server will try again and, failing that,
+      // fall back to the last known rate.
+      setRateStatus("failed");
+    }
+  }
+
+  // A new foreign-currency expense should arrive with the rate already filled.
+  useEffect(() => {
+    if (initial) return;
+    if (currency !== baseCurrency && rate === "") {
+      void loadLiveRate(currency);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -111,11 +148,16 @@ export default function ExpenseForm({
    */
   function chooseCurrency(next: CurrencyCode) {
     setCurrency(next);
+    setRateDate(null);
     if (next === baseCurrency) {
       setRate("");
+      setRateStatus("idle");
       return;
     }
-    setRate(defaults.lastRates?.[next] ?? initial?.exchangeRate ?? "");
+    // Fetch today's rate. If the user typed their own, keep it as an override.
+    if (rateStatus === "manual" && rate !== "") return;
+    setRate("");
+    void loadLiveRate(next);
   }
 
   /** Switching method seeds sensible starting values so nothing is blank. */
@@ -144,23 +186,31 @@ export default function ExpenseForm({
     });
   }
 
+  // A typed rate that will not parse is the only rate problem that blocks
+  // submission. An empty rate is fine: the server fetches it at save time.
+  const typedRateInvalid = isForeign && rate !== "" && convertedMinor === null;
+  const rateFetchInFlight = isForeign && rateStatus === "loading";
+
   const canSubmit =
     !pending &&
     amountMinor !== null &&
     amountMinor > 0 &&
     split.shares !== null &&
-    (!isForeign || convertedMinor !== null);
+    !typedRateInvalid &&
+    !rateFetchInFlight;
 
   // A disabled primary action with no explanation is a dead end. Name the one
   // thing standing in the way, in the order the user would fix it.
   const blockReason: string | null =
     amountMinor === null || amountMinor <= 0
       ? "Enter an amount to continue"
-      : isForeign && convertedMinor === null
-        ? `Enter the ${currency} to ${baseCurrency} rate to continue`
-        : split.shares === null
-          ? split.error
-          : null;
+      : rateFetchInFlight
+        ? "Fetching today's rate…"
+        : typedRateInvalid
+          ? "That exchange rate is not usable"
+          : split.shares === null
+            ? split.error
+            : null;
 
   return (
     <form action={formAction} className="space-y-5">
@@ -214,19 +264,46 @@ export default function ExpenseForm({
               <span className="text-gray-300">
                 Rate {currency} → {baseCurrency}
               </span>
-              <input
-                name="exchange_rate"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                inputMode="decimal"
-                placeholder="e.g. 3.70"
-                className="w-24 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-right outline-none focus:border-white/50"
-              />
+              <span className="flex items-center gap-2">
+                <input
+                  name="exchange_rate"
+                  value={rate}
+                  onChange={(e) => {
+                    setRate(e.target.value);
+                    setRateStatus("manual");
+                    setRateDate(null);
+                  }}
+                  inputMode="decimal"
+                  placeholder={rateStatus === "loading" ? "…" : "auto"}
+                  className="w-24 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-right outline-none focus:border-white/50"
+                />
+                {rateStatus !== "manual" && rate !== "" ? (
+                  <button
+                    type="button"
+                    onClick={() => void loadLiveRate(currency)}
+                    aria-label="Refresh rate"
+                    className="text-xs text-gray-400 underline hover:text-white"
+                  >
+                    refresh
+                  </button>
+                ) : null}
+              </span>
             </label>
             <p className="mt-2 text-xs text-gray-500">
               {convertedMinor !== null
                 ? `Counts as ${formatMinor(convertedMinor, baseCurrency)} towards the balance.`
-                : "Enter the rate you actually got — it is stored with the expense."}
+                : rateStatus === "loading"
+                  ? "Fetching today's rate…"
+                  : "The rate is fetched automatically when you save. Type a number to set your own."}
+              {rateStatus === "live" && convertedMinor !== null
+                ? ` Live rate${rateDate ? ` (${rateDate})` : ""} — edit to override.`
+                : ""}
+              {rateStatus === "manual" && convertedMinor !== null
+                ? " Your rate."
+                : ""}
+              {rateStatus === "failed"
+                ? " Couldn't reach the rate service — we'll use your last rate when you save, marked approximate."
+                : ""}
             </p>
           </div>
         ) : null}
@@ -288,7 +365,7 @@ export default function ExpenseForm({
       {/* Split method — all four preview live. */}
       <div>
         <span className="mb-1.5 block text-sm text-gray-300">Split</span>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
           {SPLIT_METHODS.map((m) => (
             <button
               key={m.id}

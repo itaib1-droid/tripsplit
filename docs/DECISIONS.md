@@ -129,3 +129,37 @@ one input.
 1. `public/hero.mp4` — not in the repo. Drop a rights-cleared travel clip there.
 2. Hero headline, subheading and tag copy in `src/components/Hero.tsx` — the
    spec's placeholder wording. Swap the strings, keep the classes and timings.
+
+---
+
+## Post-MVP changes (requested by the owner after the MVP was accepted)
+
+These deliberately depart from the frozen MVP scope, at the owner's explicit
+request.
+
+### Automatic exchange rates (was Phase 2)
+
+Section 4 deferred automatic rate lookup to Phase 2 ("MVP: manual/configurable
+rate only"). The owner asked for it now. On saving a foreign-currency expense
+the rate is resolved server-side in this order: an explicit rate the user
+typed (exact) → today's live rate from Frankfurter, frankfurter.dev, an ECB
+feed needing no API key (exact) → the last rate used for that currency on this
+trip, stored and shown as **approximate**. Only if all three are unavailable is
+the user asked to type one. `expenses.rate_approximate` (migration 0009)
+records which happened; the converted amount is still computed once at save and
+never silently recomputed. The browser previews the rate through a same-origin,
+auth-gated `/api/fx-rate` proxy, because Frankfurter sends no CORS header.
+
+### "Shares" split method removed
+
+The owner asked to keep only equal / custom / percentage. "shares" is gone from
+the selector. The `SplitMethod` type and `computeSplit` still handle it so any
+legacy row keeps rendering, and editing such a row reconstructs it as custom
+amounts. Editing a percentage split now rebuilds the percentages with
+largest-remainder (they had been mis-filled with money amounts before).
+
+### Filtered total in Expense history
+
+With any filter active, the Expenses screen now shows the summed total of the
+filtered set (converted to base currency) above the list. Correct across any
+combination of filters, since it sums exactly the rows the query returned.

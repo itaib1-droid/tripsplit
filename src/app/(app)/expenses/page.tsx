@@ -5,7 +5,7 @@ import ExpenseFilters, {
 import ExpenseRow from "@/components/ExpenseRow";
 import { GlassCard } from "@/components/ui";
 import { requireTripContext } from "@/lib/auth";
-import { isCategoryId } from "@/lib/categories";
+import { categoryLabel, isCategoryId } from "@/lib/categories";
 import { isCurrencyCode } from "@/lib/currencies";
 import { formatMinor } from "@/lib/money";
 import { EXPENSE_SELECT, toBalanceExpense } from "@/lib/queries";
@@ -86,6 +86,15 @@ export default async function ExpensesPage({
 
   const isFiltered = Boolean(search) || activeCount > 0;
 
+  const activeLabels: string[] = [];
+  if (search) activeLabels.push(`“${search}”`);
+  if (category) activeLabels.push(categoryLabel(category));
+  if (person) activeLabels.push(people.find((p) => p.id === person)?.name ?? "person");
+  if (currency) activeLabels.push(currency);
+  if (from && to) activeLabels.push(`${from} to ${to}`);
+  else if (from) activeLabels.push(`from ${from}`);
+  else if (to) activeLabels.push(`until ${to}`);
+
   return (
     <div className="space-y-4">
       <div className="flex items-baseline justify-between">
@@ -98,6 +107,21 @@ export default async function ExpensesPage({
       </div>
 
       <ExpenseFilters people={people} values={values} activeCount={activeCount} />
+
+      {isFiltered && expenses.length > 0 ? (
+        <div className="liquid-glass rounded-xl p-4">
+          <p className="text-xs text-gray-300">
+            Filtered total{activeLabels.length > 0 ? ` · ${activeLabels.join(" · ")}` : ""}
+          </p>
+          <p className="mt-1 text-2xl tabular-nums" style={{ letterSpacing: "-0.04em" }}>
+            {formatMinor(shownTotal, trip.base_currency)}
+          </p>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}, converted to{" "}
+            {trip.base_currency}
+          </p>
+        </div>
+      ) : null}
 
       {expenses.length === 0 ? (
         <GlassCard>

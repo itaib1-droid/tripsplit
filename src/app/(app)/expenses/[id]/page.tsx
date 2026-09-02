@@ -4,6 +4,7 @@ import ExpenseForm from "@/components/ExpenseForm";
 import { updateExpense } from "@/app/expenses/actions";
 import { requireTripContext } from "@/lib/auth";
 import { minorToInputString } from "@/lib/money";
+import { splitInputsFromShares } from "@/lib/split";
 import { getCurrency } from "@/lib/currencies";
 import { createClient } from "@/lib/supabase/server";
 import { EXPENSE_SELECT, getExpenseDefaults } from "@/lib/queries";
@@ -31,11 +32,21 @@ export default async function EditExpensePage({
   const { lastRates } = await getExpenseDefaults(trip.id, me.id, trip.base_currency);
 
   const decimals = getCurrency(expense.currency).decimals;
+
+  // Reconstruct the per-person inputs in the stored method's own terms
+  // (percentages as percentages, not money), and coerce a legacy "shares"
+  // expense to custom amounts since shares can no longer be chosen.
+  const orderedSplits = people.map(
+    (person) =>
+      expense.expense_splits.find((s) => s.person_id === person.id)?.share_minor ?? 0,
+  );
+  const reconstructed = splitInputsFromShares(
+    expense.split_method,
+    orderedSplits,
+    (minor) => minorToInputString(minor, decimals),
+  );
   const splitValues = Object.fromEntries(
-    expense.expense_splits.map((s) => [
-      s.person_id,
-      minorToInputString(s.share_minor, decimals),
-    ]),
+    people.map((person, i) => [person.id, reconstructed.values[i]]),
   );
 
   return (
@@ -50,7 +61,7 @@ export default async function EditExpensePage({
         defaults={{
           currency: expense.currency,
           category: expense.category,
-          splitMethod: expense.split_method,
+          splitMethod: reconstructed.method,
           paidBy: expense.paid_by,
           date: expense.date,
           exchangeRate: expense.exchange_rate?.toString() ?? "",
@@ -63,7 +74,7 @@ export default async function EditExpensePage({
           note: expense.note ?? "",
           currency: expense.currency,
           category: expense.category,
-          splitMethod: expense.split_method,
+          splitMethod: reconstructed.method,
           paidBy: expense.paid_by,
           date: expense.date,
           exchangeRate: expense.exchange_rate?.toString() ?? "",

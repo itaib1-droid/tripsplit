@@ -36,7 +36,7 @@ declare
     ["Massage",            "activities",   4000,"USD",1,18,"custom",  1500],
     ["Beach club",         "food",         9900,"ILS",2,17,"equal",   null],
     ["Laundry",            "other",        2500,"ILS",1,16,"equal",   null],
-    ["Surf lesson",        "activities",   5500,"USD",2,15,"shares",   3667],
+    ["Surf lesson",        "activities",   5500,"USD",2,15,"custom",   3667],
     ["Sunset dinner",      "food",        14800,"ILS",1,14,"equal",   null],
     ["Souvenirs",          "shopping",     7300,"ILS",2,13,"percentage",4380],
     ["Petrol",             "transport",    1800,"ILS",1,12,"equal",   null],
