@@ -18,7 +18,7 @@ import FadeIn from "./FadeIn";
  */
 export default function Hero() {
   return (
-    <div className="relative min-h-[100svh] w-full overflow-hidden">
+    <div className="relative min-h-[100dvh] w-full overflow-hidden">
       {/* Placeholder backdrop — visible until public/hero.mp4 exists. */}
       <div
         aria-hidden
@@ -35,7 +35,7 @@ export default function Hero() {
         src="/hero.mp4"
       />
 
-      <div className="safe-top relative flex min-h-[100svh] flex-col px-6 md:px-12 lg:px-16">
+      <div className="safe-top relative flex min-h-[100dvh] flex-col px-6 md:px-12 lg:px-16">
         <nav className="liquid-glass flex items-center justify-between rounded-xl px-4 py-2">
           <span className="text-2xl font-semibold tracking-tight">TripSplit</span>
           <Link

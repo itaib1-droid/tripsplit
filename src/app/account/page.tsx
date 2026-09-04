@@ -20,9 +20,9 @@ export default async function AccountPage() {
   const { partnershipId, me, partner, members } = await requirePartnership();
 
   return (
-    <div className="relative min-h-[100svh]">
+    <div className="relative min-h-[100dvh]">
       <VideoBackground />
-      <div className="relative mx-auto min-h-[100svh] max-w-md lg:border-x lg:border-white/10 lg:bg-black/20 lg:shadow-[0_0_80px_rgba(0,0,0,0.6)] lg:backdrop-blur-[2px]">
+      <div className="relative mx-auto min-h-[100dvh] max-w-md lg:border-x lg:border-white/10 lg:bg-black/20 lg:shadow-[0_0_80px_rgba(0,0,0,0.6)] lg:backdrop-blur-[2px]">
         <main className="app-main px-4 space-y-6">
           {/* Reuse the trip top bar styling to route back to the list. */}
           <TripTopBar tripName="Account" />

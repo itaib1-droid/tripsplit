@@ -115,7 +115,7 @@ export function AuthShell({
   footer?: React.ReactNode;
 }) {
   return (
-    <main className="relative min-h-[100svh] lg:grid lg:grid-cols-2">
+    <main className="relative min-h-[100dvh] lg:grid lg:grid-cols-2">
       {/* Left brand panel — desktop only. Ties the sign-in flow to the landing
           hero with the same Bali footage, so a wide screen never shows an empty
           void beside the form. The video is inside a lg:flex container and set
@@ -157,7 +157,7 @@ export function AuthShell({
       </aside>
 
       {/* Right / mobile: the form on the dark radial. */}
-      <div className="safe-top relative flex min-h-[100svh] flex-col bg-[radial-gradient(120%_120%_at_20%_10%,#1c1c1c_0%,#0a0a0a_45%,#000000_100%)] px-6 md:px-12 lg:px-0">
+      <div className="safe-top relative flex min-h-[100dvh] flex-col bg-[radial-gradient(120%_120%_at_20%_10%,#1c1c1c_0%,#0a0a0a_45%,#000000_100%)] px-6 md:px-12 lg:px-0">
         <nav className="liquid-glass flex items-center justify-between rounded-xl px-4 py-2 lg:hidden">
           <Link href="/" className="text-2xl font-semibold tracking-tight">
             TripSplit
