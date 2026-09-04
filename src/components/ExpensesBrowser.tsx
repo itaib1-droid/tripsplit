@@ -20,10 +20,12 @@ export default function ExpensesBrowser({
   expenses,
   people,
   baseCurrency,
+  tripId,
 }: {
   expenses: ExpenseWithSplits[];
   people: PersonRow[];
   baseCurrency: CurrencyCode;
+  tripId: string;
 }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
@@ -207,6 +209,7 @@ export default function ExpensesBrowser({
               expense={expense}
               people={people}
               baseCurrency={baseCurrency}
+              tripId={tripId}
             />
           ))}
         </div>

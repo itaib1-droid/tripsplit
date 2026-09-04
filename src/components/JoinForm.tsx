@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { acceptInvite } from "@/app/trip/actions";
+import { acceptPartnershipInvite } from "@/app/trip/actions";
 import type { FormState } from "@/app/trip/actions";
 import ColorPicker from "./ColorPicker";
 import { AVATAR_COLORS } from "@/lib/colors";
@@ -15,7 +15,7 @@ export default function JoinForm({
   defaultName: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    acceptInvite,
+    acceptPartnershipInvite,
     {},
   );
 
@@ -41,7 +41,7 @@ export default function JoinForm({
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
 
       <PrimaryButton type="submit" disabled={pending} className="w-full">
-        {pending ? "Joining…" : "Join Trip"}
+        {pending ? "Joining…" : "Join"}
       </PrimaryButton>
     </form>
   );

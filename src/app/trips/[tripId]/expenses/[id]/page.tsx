@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import DeleteExpenseButton from "@/components/DeleteExpenseButton";
 import ExpenseForm from "@/components/ExpenseForm";
 import { updateExpense } from "@/app/expenses/actions";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { minorToInputString } from "@/lib/money";
 import { splitInputsFromShares } from "@/lib/split";
 import { getCurrency } from "@/lib/currencies";
@@ -13,16 +13,18 @@ import type { ExpenseWithSplits } from "@/lib/supabase/types";
 export default async function EditExpensePage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ tripId: string; id: string }>;
 }) {
-  const { id } = await params;
-  const { trip, people, me } = await requireTripContext();
+  const { tripId, id } = await params;
+  const { trip, members, me } = await requireTrip(tripId);
+  const people = members;
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("expenses")
     .select(EXPENSE_SELECT)
     .eq("id", id)
+    .eq("trip_id", trip.id)
     .maybeSingle();
 
   const expense = data as ExpenseWithSplits | null;
@@ -56,6 +58,7 @@ export default async function EditExpensePage({
       </h1>
 
       <ExpenseForm
+        tripId={trip.id}
         people={people}
         baseCurrency={trip.base_currency}
         defaults={{
@@ -82,10 +85,11 @@ export default async function EditExpensePage({
         }}
         action={updateExpense}
         submitLabel="Save changes"
-        onCancelHref="/expenses"
+        onCancelHref={`/trips/${trip.id}/expenses`}
       />
 
       <DeleteExpenseButton
+        tripId={trip.id}
         expenseId={expense.id}
         description={expense.description}
       />

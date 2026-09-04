@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { getCurrency, isCurrencyCode } from "@/lib/currencies";
 import { isCategoryId } from "@/lib/categories";
 import { convertMinor, isValidRate, parseAmountToMinor } from "@/lib/money";
@@ -20,8 +20,9 @@ export type ExpenseFormState = { error?: string };
  * trusted — and the database re-checks that the splits sum to the expense.
  */
 async function buildExpensePayload(formData: FormData) {
-  const context = await requireTripContext();
-  const { trip, people } = context;
+  const tripId = String(formData.get("trip_id") ?? "");
+  const context = await requireTrip(tripId);
+  const { trip, members: people } = context;
 
   const description = String(formData.get("description") ?? "").trim();
   const category = String(formData.get("category") ?? "");
@@ -155,7 +156,7 @@ export async function addExpense(
   if (error) return { error: readableError(error) };
 
   revalidatePath("/", "layout");
-  redirect("/home");
+  redirect(`/trips/${result.context.trip.id}/home`);
 }
 
 export async function updateExpense(
@@ -177,18 +178,19 @@ export async function updateExpense(
   if (error) return { error: readableError(error) };
 
   revalidatePath("/", "layout");
-  redirect("/expenses");
+  redirect(`/trips/${result.context.trip.id}/expenses`);
 }
 
 export async function deleteExpense(formData: FormData) {
   const expenseId = String(formData.get("expense_id") ?? "");
+  const tripId = String(formData.get("trip_id") ?? "");
   if (!expenseId) return;
 
   const supabase = await createClient();
   await supabase.rpc("delete_expense", { p_expense_id: expenseId });
 
   revalidatePath("/", "layout");
-  redirect("/expenses");
+  redirect(tripId ? `/trips/${tripId}/expenses` : "/trips");
 }
 
 export type SettlementFormState = { error?: string };
@@ -197,7 +199,8 @@ export async function addSettlement(
   _prev: SettlementFormState,
   formData: FormData,
 ): Promise<SettlementFormState> {
-  const { trip, people } = await requireTripContext();
+  const tripId = String(formData.get("trip_id") ?? "");
+  const { trip, members: people } = await requireTrip(tripId);
 
   const from = String(formData.get("from_person") ?? "");
   const to = String(formData.get("to_person") ?? "");
@@ -234,5 +237,5 @@ export async function addSettlement(
   if (error) return { error: readableError(error) };
 
   revalidatePath("/", "layout");
-  redirect("/home");
+  redirect(`/trips/${trip.id}/home`);
 }

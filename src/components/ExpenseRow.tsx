@@ -13,17 +13,19 @@ export default function ExpenseRow({
   expense,
   people,
   baseCurrency,
+  tripId,
 }: {
   expense: ExpenseWithSplits;
   people: PersonRow[];
   baseCurrency: string;
+  tripId: string;
 }) {
   const payer = people.find((p) => p.id === expense.paid_by);
   const isForeign = expense.currency !== baseCurrency;
 
   return (
     <Link
-      href={`/expenses/${expense.id}`}
+      href={`/trips/${tripId}/expenses/${expense.id}`}
       className="liquid-glass block rounded-xl p-3 transition-colors hover:bg-white/5"
     >
       <div className="flex items-start gap-3">

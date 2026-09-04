@@ -16,6 +16,7 @@ const METHODS: { id: SettlementMethod; label: string }[] = [
 ];
 
 export default function SettleForm({
+  tripId,
   people,
   baseCurrency,
   defaultFrom,
@@ -24,6 +25,7 @@ export default function SettleForm({
   outstandingMinor,
   today,
 }: {
+  tripId: string;
   people: PersonRow[];
   baseCurrency: CurrencyCode;
   defaultFrom: string;
@@ -54,6 +56,7 @@ export default function SettleForm({
 
   return (
     <form action={formAction} className="space-y-5">
+      <input type="hidden" name="trip_id" value={tripId} />
       <input type="hidden" name="from_person" value={from} />
       <input type="hidden" name="to_person" value={to} />
       <input type="hidden" name="method" value={method} />
@@ -144,7 +147,7 @@ export default function SettleForm({
       <div className="app-actions -mx-4 mt-6 border-t border-white/10 bg-black/85 px-4 py-3 backdrop-blur">
         <div className="flex gap-2">
           <Link
-            href="/home"
+            href={`/trips/${tripId}/home`}
             className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
           >
             Cancel

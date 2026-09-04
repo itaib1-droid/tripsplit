@@ -1,6 +1,6 @@
 import { GlassCard } from "@/components/ui";
 import SettleForm from "@/components/SettleForm";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { formatMinor, minorToInputString } from "@/lib/money";
 import { getCurrency } from "@/lib/currencies";
 import { loadBalance } from "@/lib/queries";
@@ -12,8 +12,14 @@ const METHOD_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-export default async function SettlePage() {
-  const { trip, people } = await requireTripContext();
+export default async function SettlePage({
+  params,
+}: {
+  params: Promise<{ tripId: string }>;
+}) {
+  const { tripId } = await params;
+  const { trip, members } = await requireTrip(tripId);
+  const people = members;
   const { balance, settlements } = await loadBalance(
     trip.id,
     people.map((p) => p.id),
@@ -34,6 +40,7 @@ export default async function SettlePage() {
       </h1>
 
       <SettleForm
+        tripId={trip.id}
         people={people}
         baseCurrency={trip.base_currency}
         defaultFrom={defaultFrom}

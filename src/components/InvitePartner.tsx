@@ -5,18 +5,22 @@ import { createClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/supabase/env";
 
 /**
- * The second half of MVP item 1: invite the partner by email.
+ * The one-time pairing step: invite your travel partner by email. Done once,
+ * ever — every trip afterwards is created with both of you already members.
  *
- * There is no email provider wired up, so the invite is a shareable link the
- * inviter sends however they like. The token is what authorises joining, and
- * the 2-member cap is enforced in the database regardless.
+ * No email provider is wired up, so the invite is a shareable link; the token
+ * authorises joining and the 2-member cap is enforced in the database.
  */
-export default async function InvitePartner({ tripId }: { tripId: string }) {
+export default async function InvitePartner({
+  partnershipId,
+}: {
+  partnershipId: string;
+}) {
   const supabase = await createClient();
   const { data: invite } = await supabase
-    .from("trip_invites")
+    .from("partnership_invites")
     .select("*")
-    .eq("trip_id", tripId)
+    .eq("partnership_id", partnershipId)
     .eq("status", "pending")
     .maybeSingle();
 
@@ -25,8 +29,8 @@ export default async function InvitePartner({ tripId }: { tripId: string }) {
       <div>
         <h2 className="text-lg font-medium">Invite your partner</h2>
         <p className="mt-1 text-sm text-gray-300">
-          A trip is exactly two people. Send them this link — they make their own
-          account and join.
+          Link your accounts once. Send this link — they make their own account
+          and join, and you&apos;ll share every trip from then on.
         </p>
       </div>
 
@@ -40,7 +44,6 @@ export default async function InvitePartner({ tripId }: { tripId: string }) {
             <summary className="cursor-pointer">Send to a different email</summary>
             <div className="pt-3">
               <InviteForm
-                tripId={tripId}
                 defaultEmail={invite.invited_email}
                 submitLabel="Replace invite"
               />
@@ -48,7 +51,7 @@ export default async function InvitePartner({ tripId }: { tripId: string }) {
           </details>
         </div>
       ) : (
-        <InviteForm tripId={tripId} />
+        <InviteForm />
       )}
     </GlassCard>
   );

@@ -8,9 +8,11 @@ import { deleteExpense } from "@/app/expenses/actions";
  * undone, so it should not be one stray tap away.
  */
 export default function DeleteExpenseButton({
+  tripId,
   expenseId,
   description,
 }: {
+  tripId: string;
   expenseId: string;
   description: string;
 }) {
@@ -30,6 +32,7 @@ export default function DeleteExpenseButton({
 
   return (
     <form action={deleteExpense} className="liquid-glass rounded-xl p-4">
+      <input type="hidden" name="trip_id" value={tripId} />
       <input type="hidden" name="expense_id" value={expenseId} />
       <p className="mb-3 text-sm">
         Delete <span className="font-medium">{description}</span>? The balance

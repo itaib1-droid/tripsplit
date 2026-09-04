@@ -11,9 +11,9 @@ import { usePathname } from "next/navigation";
  * one entry here plus its route.
  */
 const TABS = [
-  { href: "/home", label: "Home", icon: "home" },
-  { href: "/expenses", label: "Expenses", icon: "list" },
-  { href: "/settings", label: "Settings", icon: "settings" },
+  { seg: "home", label: "Home", icon: "home" },
+  { seg: "expenses", label: "Expenses", icon: "list" },
+  { seg: "settings", label: "Settings", icon: "settings" },
 ] as const;
 
 function TabIcon({ name }: { name: (typeof TABS)[number]["icon"] }) {
@@ -51,19 +51,20 @@ function TabIcon({ name }: { name: (typeof TABS)[number]["icon"] }) {
   );
 }
 
-export default function BottomNav() {
+export default function BottomNav({ tripId }: { tripId: string }) {
   const pathname = usePathname();
+  const base = `/trips/${tripId}`;
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
       <div className="liquid-glass mx-auto flex max-w-md items-center justify-around rounded-xl px-2 py-2">
         {TABS.map((tab) => {
-          const active =
-            pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+          const href = `${base}/${tab.seg}`;
+          const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
-              key={tab.href}
-              href={tab.href}
+              key={tab.seg}
+              href={href}
               prefetch
               aria-current={active ? "page" : undefined}
               className={`flex flex-1 flex-col items-center gap-1 rounded-lg py-1.5 text-xs transition-colors ${

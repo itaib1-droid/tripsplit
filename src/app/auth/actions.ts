@@ -44,7 +44,7 @@ export async function signUp(
   }
 
   revalidatePath("/", "layout");
-  redirect(next ?? "/setup");
+  redirect(next ?? "/pair");
 }
 
 export async function logIn(

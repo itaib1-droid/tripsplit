@@ -1,16 +1,18 @@
 import AddExpenseButton from "@/components/AddExpenseButton";
 import ExpensesBrowser from "@/components/ExpensesBrowser";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { EXPENSE_SELECT } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import type { ExpenseWithSplits } from "@/lib/supabase/types";
 
-export default async function ExpensesPage() {
-  const { trip, people } = await requireTripContext();
+export default async function ExpensesPage({
+  params,
+}: {
+  params: Promise<{ tripId: string }>;
+}) {
+  const { tripId } = await params;
+  const { trip, members } = await requireTrip(tripId);
 
-  // Load the whole trip's expenses once; search and filtering happen instantly
-  // in the browser (ExpensesBrowser). A two-person trip is small enough that
-  // this is faster and smoother than a round-trip per keystroke.
   const supabase = await createClient();
   const { data } = await supabase
     .from("expenses")
@@ -25,10 +27,11 @@ export default async function ExpensesPage() {
     <>
       <ExpensesBrowser
         expenses={expenses}
-        people={people}
+        people={members}
         baseCurrency={trip.base_currency}
+        tripId={trip.id}
       />
-      <AddExpenseButton />
+      <AddExpenseButton tripId={trip.id} />
     </>
   );
 }

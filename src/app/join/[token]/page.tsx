@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import JoinForm from "@/components/JoinForm";
 import { AuthShell } from "@/components/ui";
-import { getTripContext, getUser } from "@/lib/auth";
+import { getPartnershipContext, getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import type { InvitePreview } from "@/lib/supabase/types";
+import type { PartnershipInvitePreview } from "@/lib/supabase/types";
 
 export default async function JoinPage({
   params,
@@ -14,14 +14,16 @@ export default async function JoinPage({
   const { token } = await params;
 
   const supabase = await createClient();
-  const { data } = await supabase.rpc("invite_preview", { p_token: token });
-  const invite = (data as InvitePreview[] | null)?.[0] ?? null;
+  const { data } = await supabase.rpc("partnership_invite_preview", {
+    p_token: token,
+  });
+  const invite = (data as PartnershipInvitePreview[] | null)?.[0] ?? null;
 
   if (!invite) {
     return (
       <AuthShell
         title="This link is not valid"
-        subtitle="Ask your partner to send a fresh invite from the app's Settings."
+        subtitle="Ask your partner to send a fresh invite from their account settings."
       >
         <Link href="/" className="text-sm text-white underline">
           Back to TripSplit
@@ -30,11 +32,11 @@ export default async function JoinPage({
     );
   }
 
-  if (invite.status !== "pending" || invite.trip_is_full) {
+  if (invite.status !== "pending" || invite.is_full) {
     return (
       <AuthShell
         title="This invite has been used"
-        subtitle={`${invite.trip_name} already has both of its people. A trip is capped at two.`}
+        subtitle="This pairing already has both people. A partnership is exactly two."
       >
         <Link href="/login" className="text-sm text-white underline">
           Log in instead
@@ -49,8 +51,8 @@ export default async function JoinPage({
     const next = `/join/${token}`;
     return (
       <AuthShell
-        title={`Join ${invite.trip_name}`}
-        subtitle={`${invite.inviter_name ?? "Your partner"} invited ${invite.invited_email}. Create an account to join — you will each have your own login.`}
+        title={`${invite.inviter_name ?? "Your partner"} invited you`}
+        subtitle={`They invited ${invite.invited_email}. Create an account to pair up — you will each have your own login, and share every trip.`}
       >
         <div className="flex flex-col gap-3">
           <Link
@@ -70,14 +72,14 @@ export default async function JoinPage({
     );
   }
 
-  // Already on a trip? Nothing to join.
-  const context = await getTripContext();
-  if (context) redirect("/home");
+  // Already paired? Nothing to join.
+  const context = await getPartnershipContext();
+  if (context) redirect("/trips");
 
   return (
     <AuthShell
-      title={`Join ${invite.trip_name}`}
-      subtitle={`${invite.inviter_name ?? "Your partner"} is waiting for you.`}
+      title={`Pair with ${invite.inviter_name ?? "your partner"}`}
+      subtitle="They're waiting for you. Set your name and colour to join."
     >
       <JoinForm
         token={token}

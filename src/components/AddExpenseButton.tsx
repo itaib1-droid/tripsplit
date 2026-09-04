@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 /** The always-visible + button on Home and Expenses. */
-export default function AddExpenseButton() {
+export default function AddExpenseButton({ tripId }: { tripId: string }) {
   return (
     <Link
-      href="/expenses/new"
+      href={`/trips/${tripId}/expenses/new`}
       aria-label="Add expense"
       className="fixed bottom-24 right-[max(1rem,calc(50%-13rem))] z-50 flex h-14 w-14 items-center justify-center rounded-full bg-white text-black shadow-lg transition-transform hover:scale-105 active:scale-95"
     >

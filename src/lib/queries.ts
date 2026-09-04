@@ -10,6 +10,7 @@ import type {
   ExpenseRow,
   ExpenseWithSplits,
   SettlementRow,
+  TripRow,
 } from "@/lib/supabase/types";
 import { DEFAULT_CATEGORY, type CategoryId } from "@/lib/categories";
 import type { CurrencyCode } from "@/lib/currencies";
@@ -199,4 +200,55 @@ export async function getExpenseDefaults(
     exchangeRate: currency === baseCurrency ? "" : (lastRates[currency] ?? ""),
     lastRates,
   };
+}
+
+export type TripSummary = {
+  trip: TripRow;
+  balance: BalanceResult;
+};
+
+/**
+ * Every trip in the partnership with a balance snapshot for the Trip List.
+ * Loads all trips, their expenses+splits and their settlements in three
+ * queries total (not per trip), then derives each trip's balance in memory —
+ * strictly grouped by trip_id, so no trip's numbers touch another's.
+ */
+export async function loadPartnershipTrips(
+  partnershipId: string,
+  memberIds: string[],
+): Promise<TripSummary[]> {
+  const supabase = await createClient();
+
+  const { data: trips } = await supabase
+    .from("trips")
+    .select("*")
+    .eq("partnership_id", partnershipId)
+    .order("created_at", { ascending: false });
+
+  const tripRows = (trips ?? []) as TripRow[];
+  if (tripRows.length === 0) return [];
+
+  const tripIds = tripRows.map((t) => t.id);
+
+  const [{ data: expenses }, { data: settlements }] = await Promise.all([
+    supabase.from("expenses").select(EXPENSE_SELECT).in("trip_id", tripIds),
+    supabase.from("settlements").select("*").in("trip_id", tripIds),
+  ]);
+
+  const expenseRows = (expenses ?? []) as ExpenseWithSplits[];
+  const settlementRows = (settlements ?? []) as SettlementRow[];
+
+  return tripRows.map((trip) => {
+    const tripExpenses = expenseRows.filter((e) => e.trip_id === trip.id);
+    const tripSettlements = settlementRows.filter((s) => s.trip_id === trip.id);
+    return {
+      trip,
+      balance: computeBalance(
+        memberIds,
+        tripExpenses.map(toBalanceExpense),
+        tripSettlements.map(toBalanceSettlement),
+        trip.base_currency,
+      ),
+    };
+  });
 }

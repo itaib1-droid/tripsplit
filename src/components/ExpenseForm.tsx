@@ -36,6 +36,7 @@ export type ExpenseInitialValues = ExpenseFormDefaults & {
 };
 
 export default function ExpenseForm({
+  tripId,
   people,
   baseCurrency,
   defaults,
@@ -45,6 +46,7 @@ export default function ExpenseForm({
   onCancelHref,
   children,
 }: {
+  tripId: string;
   people: PersonRow[];
   baseCurrency: CurrencyCode;
   defaults: ExpenseFormDefaults;
@@ -238,6 +240,7 @@ export default function ExpenseForm({
 
   return (
     <form action={formAction} className="space-y-5">
+      <input type="hidden" name="trip_id" value={tripId} />
       {initial ? (
         <input type="hidden" name="expense_id" value={initial.id} />
       ) : null}

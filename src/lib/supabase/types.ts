@@ -16,15 +16,21 @@ export type ActivityAction =
 
 export type TripRow = {
   id: string;
+  partnership_id: string;
   name: string;
   base_currency: CurrencyCode;
   budget_minor: number | null;
   created_at: string;
 };
 
-export type PersonRow = {
+export type PartnershipRow = {
   id: string;
-  trip_id: string;
+  created_at: string;
+};
+
+export type PartnershipMemberRow = {
+  id: string;
+  partnership_id: string;
   auth_user_id: string;
   email: string;
   name: string;
@@ -33,9 +39,12 @@ export type PersonRow = {
   created_at: string;
 };
 
-export type TripInviteRow = {
+/** Back-compat alias — members were once per-trip "people". */
+export type PersonRow = PartnershipMemberRow;
+
+export type PartnershipInviteRow = {
   id: string;
-  trip_id: string;
+  partnership_id: string;
   invited_email: string;
   token: string;
   status: InviteStatus;
@@ -102,12 +111,11 @@ export type ExpenseWithSplits = ExpenseRow & {
   expense_splits: ExpenseSplitRow[];
 };
 
-export type InvitePreview = {
-  trip_name: string;
+export type PartnershipInvitePreview = {
   inviter_name: string | null;
   invited_email: string;
   status: InviteStatus;
-  trip_is_full: boolean;
+  is_full: boolean;
 };
 
 /**
@@ -132,13 +140,14 @@ export type Database = {
         Update: Partial<Pick<TripRow, "name" | "budget_minor" | "base_currency">>;
         Relationships: [];
       };
-      people: {
-        Row: PersonRow;
+      partnerships: ReadOnlyTable<PartnershipRow>;
+      partnership_members: {
+        Row: PartnershipMemberRow;
         Insert: never;
-        Update: Partial<Pick<PersonRow, "name" | "color">>;
+        Update: Partial<Pick<PartnershipMemberRow, "name" | "color">>;
         Relationships: [];
       };
-      trip_invites: ReadOnlyTable<TripInviteRow>;
+      partnership_invites: ReadOnlyTable<PartnershipInviteRow>;
       expenses: ReadOnlyTable<ExpenseRow>;
       expense_splits: {
         Row: ExpenseSplitRow;
@@ -162,27 +171,27 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
-      create_trip: {
-        Args: {
-          p_name: string;
-          p_base_currency: string;
-          p_display_name: string;
-          p_color?: string;
-        };
+      create_partnership: {
+        Args: { p_display_name: string; p_color?: string };
         Returns: string;
       };
-      create_invite: {
-        Args: { p_trip_id: string; p_email: string };
+      create_partnership_invite: {
+        Args: { p_email: string };
         Returns: string;
       };
-      invite_preview: {
+      partnership_invite_preview: {
         Args: { p_token: string };
-        Returns: InvitePreview[];
+        Returns: PartnershipInvitePreview[];
       };
-      accept_invite: {
+      accept_partnership_invite: {
         Args: { p_token: string; p_display_name: string; p_color?: string };
         Returns: string;
       };
+      create_trip: {
+        Args: { p_name: string; p_base_currency: string };
+        Returns: string;
+      };
+      my_partnership_id: { Args: Record<string, never>; Returns: string | null };
       add_expense: {
         Args: {
           p_trip_id: string;

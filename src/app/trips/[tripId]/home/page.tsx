@@ -4,17 +4,22 @@ import AddExpenseButton from "@/components/AddExpenseButton";
 import BalanceStatement from "@/components/BalanceStatement";
 import ExpenseRow from "@/components/ExpenseRow";
 import FadeIn from "@/components/FadeIn";
-import InvitePartner from "@/components/InvitePartner";
 import { GlassCard } from "@/components/ui";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { describeBalance } from "@/lib/balance";
 import { formatMinor } from "@/lib/money";
 import { loadActivity, loadBalance } from "@/lib/queries";
 
 const RECENT_COUNT = 5;
 
-export default async function HomePage() {
-  const { trip, me, partner, people } = await requireTripContext();
+export default async function HomePage({
+  params,
+}: {
+  params: Promise<{ tripId: string }>;
+}) {
+  const { tripId } = await params;
+  const { trip, me, members } = await requireTrip(tripId);
+  const people = members;
   const [{ expenses, balance }, activity] = await Promise.all([
     loadBalance(trip.id, people.map((p) => p.id), trip.base_currency),
     loadActivity(trip.id, 8),
@@ -29,13 +34,6 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-baseline justify-between">
-        <p className="text-sm text-gray-300">{trip.name}</p>
-        <p className="text-xs text-gray-500">
-          {balance.expenseCount} {balance.expenseCount === 1 ? "expense" : "expenses"}
-        </p>
-      </div>
-
       {/* The balance is the largest element on the screen. */}
       <section>
         <BalanceStatement
@@ -46,7 +44,7 @@ export default async function HomePage() {
         {!balance.settled ? (
           <FadeIn delay={600} duration={700}>
             <Link
-              href="/settle"
+              href={`/trips/${trip.id}/settle`}
               className="mt-4 inline-block rounded-lg bg-white px-6 py-3 font-medium text-black transition-colors hover:bg-gray-100"
             >
               Settle up
@@ -91,8 +89,6 @@ export default async function HomePage() {
         </div>
       </FadeIn>
 
-      {!partner ? <InvitePartner tripId={trip.id} /> : null}
-
       <section>
         <h2 className="mb-2 text-sm text-gray-300">Recent</h2>
         {recent.length === 0 ? (
@@ -110,6 +106,7 @@ export default async function HomePage() {
                   expense={expense}
                   people={people}
                   baseCurrency={trip.base_currency}
+                  tripId={trip.id}
                 />
               ))}
             </div>
@@ -119,7 +116,7 @@ export default async function HomePage() {
 
       <ActivityFeed activity={activity} people={people} />
 
-      <AddExpenseButton />
+      <AddExpenseButton tripId={trip.id} />
     </div>
   );
 }

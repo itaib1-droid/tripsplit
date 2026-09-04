@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { getCurrency } from "@/lib/currencies";
 import { categoryLabel } from "@/lib/categories";
 import { describeSplit } from "@/lib/split";
@@ -38,8 +38,9 @@ function numFmt(code: string): string {
   return getCurrency(code).decimals > 0 ? "#,##0.00" : "#,##0";
 }
 
-export async function GET() {
-  const { trip, people } = await requireTripContext();
+export async function GET(request: Request) {
+  const tripId = new URL(request.url).searchParams.get("trip") ?? "";
+  const { trip, members: people } = await requireTrip(tripId);
   const base = trip.base_currency;
   const baseFmt = numFmt(base);
 

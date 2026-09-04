@@ -1,13 +1,16 @@
 import ExpenseForm from "@/components/ExpenseForm";
 import { addExpense } from "@/app/expenses/actions";
-import { requireTripContext } from "@/lib/auth";
+import { requireTrip } from "@/lib/auth";
 import { getExpenseDefaults } from "@/lib/queries";
 
-export default async function NewExpensePage() {
-  const { trip, people, me } = await requireTripContext();
+export default async function NewExpensePage({
+  params,
+}: {
+  params: Promise<{ tripId: string }>;
+}) {
+  const { tripId } = await params;
+  const { trip, members, me } = await requireTrip(tripId);
 
-  // Last-used currency and category, the couple's usual split method, the
-  // payer defaulted to whoever is signed in, and today's date.
   const defaults = await getExpenseDefaults(trip.id, me.id, trip.base_currency);
 
   return (
@@ -17,12 +20,13 @@ export default async function NewExpensePage() {
       </h1>
 
       <ExpenseForm
-        people={people}
+        tripId={trip.id}
+        people={members}
         baseCurrency={trip.base_currency}
         defaults={defaults}
         action={addExpense}
         submitLabel="Add expense"
-        onCancelHref="/home"
+        onCancelHref={`/trips/${trip.id}/home`}
       />
     </div>
   );
