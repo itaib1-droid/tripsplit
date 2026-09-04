@@ -77,7 +77,7 @@ end $$;
 -- 6. Re-scope constraints from per-trip to per-partnership, drop trip_id
 -- ---------------------------------------------------------------------------
 -- partnership_members: the 2-person cap now lives on the partnership.
--- Drop the old per-trip RLS policies first — they reference trip_id, which
+-- Drop the old per-trip RLS policies first - they reference trip_id, which
 -- would otherwise block the column drop. 0012 recreates policies for the new
 -- shape; between the two files RLS simply denies, which is the safe default.
 drop policy if exists people_read on public.partnership_members;
