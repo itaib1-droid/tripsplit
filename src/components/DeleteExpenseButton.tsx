@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { deleteExpense } from "@/app/expenses/actions";
 
 /**
- * Two-step delete. Deleting an expense changes the balance and cannot be
- * undone, so it should not be one stray tap away.
+ * Two-step delete. Deleting an expense changes the balance and cannot be undone,
+ * so it is not one stray tap away. After deleting we navigate away client-side
+ * (replace, so Back does not return to the deleted expense) rather than letting
+ * the server redirect re-render this now-missing page.
  */
 export default function DeleteExpenseButton({
   tripId,
@@ -17,6 +20,16 @@ export default function DeleteExpenseButton({
   description: string;
 }) {
   const [armed, setArmed] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+
+  function onConfirm() {
+    startTransition(async () => {
+      await deleteExpense(expenseId);
+      router.replace(`/trips/${tripId}/home`);
+      router.refresh();
+    });
+  }
 
   if (!armed) {
     return (
@@ -31,9 +44,7 @@ export default function DeleteExpenseButton({
   }
 
   return (
-    <form action={deleteExpense} className="liquid-glass rounded-xl p-4">
-      <input type="hidden" name="trip_id" value={tripId} />
-      <input type="hidden" name="expense_id" value={expenseId} />
+    <div className="liquid-glass rounded-xl p-4">
       <p className="mb-3 text-sm">
         Delete <span className="font-medium">{description}</span>? The balance
         will recalculate without it. This cannot be undone.
@@ -42,17 +53,20 @@ export default function DeleteExpenseButton({
         <button
           type="button"
           onClick={() => setArmed(false)}
-          className="flex-1 rounded-lg border border-white/20 px-4 py-2.5 text-sm text-gray-300 transition-colors hover:bg-white hover:text-black"
+          disabled={pending}
+          className="flex-1 rounded-lg border border-white/20 px-4 py-2.5 text-sm text-gray-300 transition-colors hover:bg-white hover:text-black disabled:opacity-40"
         >
           Keep it
         </button>
         <button
-          type="submit"
-          className="flex-1 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-black transition-colors hover:bg-gray-100"
+          type="button"
+          onClick={onConfirm}
+          disabled={pending}
+          className="flex-1 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-black transition-colors hover:bg-gray-100 disabled:opacity-40"
         >
-          Yes, delete
+          {pending ? "Deleting…" : "Yes, delete"}
         </button>
       </div>
-    </form>
+    </div>
   );
 }

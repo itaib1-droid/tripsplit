@@ -181,16 +181,16 @@ export async function updateExpense(
   redirect(`/trips/${result.context.trip.id}/expenses`);
 }
 
-export async function deleteExpense(formData: FormData) {
-  const expenseId = String(formData.get("expense_id") ?? "");
-  const tripId = String(formData.get("trip_id") ?? "");
+export async function deleteExpense(expenseId: string): Promise<void> {
   if (!expenseId) return;
 
   const supabase = await createClient();
   await supabase.rpc("delete_expense", { p_expense_id: expenseId });
 
+  // Revalidate but do NOT redirect from here: the caller navigates client-side.
+  // Redirecting from the server re-renders the edit page we are still on, whose
+  // expense is now gone (notFound -> 404) before the redirect can land.
   revalidatePath("/", "layout");
-  redirect(tripId ? `/trips/${tripId}/expenses` : "/trips");
 }
 
 export type SettlementFormState = { error?: string };

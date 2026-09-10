@@ -1,3 +1,4 @@
+import DeleteTripButton from "@/components/DeleteTripButton";
 import { TripSettingsForm } from "@/components/SettingsForms";
 import { GlassCard } from "@/components/ui";
 import { requireTrip } from "@/lib/auth";
@@ -47,6 +48,18 @@ export default async function SettingsPage({
         >
           Export to Excel
         </a>
+      </Section>
+
+      <Section title="Danger zone">
+        <p className="mb-3 text-sm text-gray-300">
+          Permanently delete this trip and everything in it. Your partnership and
+          your other trips are not affected.
+        </p>
+        <DeleteTripButton
+          tripId={trip.id}
+          tripName={trip.name}
+          expenseCount={count ?? 0}
+        />
       </Section>
 
       <p className="text-center text-xs text-gray-500">

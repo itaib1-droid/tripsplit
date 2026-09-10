@@ -191,6 +191,10 @@ export type Database = {
         Args: { p_name: string; p_base_currency: string };
         Returns: string;
       };
+      delete_trip: {
+        Args: { p_trip_id: string };
+        Returns: undefined;
+      };
       my_partnership_id: { Args: Record<string, never>; Returns: string | null };
       add_expense: {
         Args: {

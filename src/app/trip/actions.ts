@@ -137,6 +137,17 @@ export async function updateTripSettings(
   return { message: "Saved." };
 }
 
+export async function deleteTrip(tripId: string): Promise<void> {
+  if (!tripId) return;
+
+  const supabase = await createClient();
+  await supabase.rpc("delete_trip", { p_trip_id: tripId });
+
+  // Caller navigates client-side to the Trip List; no server redirect, so the
+  // just-deleted trip's layout is never re-rendered.
+  revalidatePath("/", "layout");
+}
+
 // --- Profile (account-level, shared across trips) ---------------------------
 
 export async function updateProfile(
