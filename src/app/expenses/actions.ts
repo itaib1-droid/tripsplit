@@ -151,8 +151,13 @@ export async function addExpense(
   const result = await buildExpensePayload(formData);
   if ("error" in result) return { error: result.error };
 
+  const clientToken = String(formData.get("client_token") ?? "") || null;
+
   const supabase = await createClient();
-  const { error } = await supabase.rpc("add_expense", result.payload);
+  const { error } = await supabase.rpc("add_expense", {
+    ...result.payload,
+    p_client_token: clientToken,
+  });
   if (error) return { error: readableError(error) };
 
   revalidatePath("/", "layout");
@@ -225,6 +230,8 @@ export async function addSettlement(
     return { error: "Enter an amount greater than zero." };
   }
 
+  const clientToken = String(formData.get("client_token") ?? "") || null;
+
   const supabase = await createClient();
   const { error } = await supabase.rpc("add_settlement", {
     p_trip_id: trip.id,
@@ -233,9 +240,17 @@ export async function addSettlement(
     p_amount_minor: amountMinor,
     p_method: method,
     p_date: date,
+    p_client_token: clientToken,
   });
   if (error) return { error: readableError(error) };
 
   revalidatePath("/", "layout");
   redirect(`/trips/${trip.id}/home`);
+}
+
+export async function restoreExpense(expenseId: string): Promise<void> {
+  if (!expenseId) return;
+  const supabase = await createClient();
+  await supabase.rpc("restore_expense", { p_expense_id: expenseId });
+  revalidatePath("/", "layout");
 }

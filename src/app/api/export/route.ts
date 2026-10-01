@@ -51,6 +51,7 @@ export async function GET(request: Request) {
         .from("expenses")
         .select(EXPENSE_SELECT)
         .eq("trip_id", trip.id)
+        .is("deleted_at", null)
         .order("date", { ascending: true })
         .order("created_at", { ascending: true }),
       supabase

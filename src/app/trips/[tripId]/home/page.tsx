@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ActivityFeed from "@/components/ActivityFeed";
 import AddExpenseButton from "@/components/AddExpenseButton";
+import UndoToast from "@/components/UndoToast";
 import BalanceStatement from "@/components/BalanceStatement";
 import ExpenseRow from "@/components/ExpenseRow";
 import FadeIn from "@/components/FadeIn";
@@ -14,10 +15,13 @@ const RECENT_COUNT = 5;
 
 export default async function HomePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tripId: string }>;
+  searchParams: Promise<{ undo?: string }>;
 }) {
   const { tripId } = await params;
+  const { undo } = await searchParams;
   const { trip, me, members } = await requireTrip(tripId);
   const people = members;
   const [{ expenses, balance }, activity] = await Promise.all([
@@ -117,6 +121,7 @@ export default async function HomePage({
       <ActivityFeed activity={activity} people={people} />
 
       <AddExpenseButton tripId={trip.id} />
+      {undo ? <UndoToast tripId={trip.id} expenseId={undo} /> : null}
     </div>
   );
 }

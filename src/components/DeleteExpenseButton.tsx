@@ -26,7 +26,7 @@ export default function DeleteExpenseButton({
   function onConfirm() {
     startTransition(async () => {
       await deleteExpense(expenseId);
-      router.replace(`/trips/${tripId}/home`);
+      router.replace(`/trips/${tripId}/home?undo=${expenseId}`);
       router.refresh();
     });
   }

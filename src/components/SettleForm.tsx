@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addSettlement } from "@/app/expenses/actions";
 import type { SettlementFormState } from "@/app/expenses/actions";
 import { CURRENCIES, type CurrencyCode } from "@/lib/currencies";
@@ -42,6 +42,11 @@ export default function SettleForm({
   const [from, setFrom] = useState(defaultFrom);
   const [amount, setAmount] = useState(defaultAmount);
   const [method, setMethod] = useState<SettlementMethod>("cash");
+  // Idempotency token, one per mount (see ExpenseForm).
+  const [clientToken, setClientToken] = useState("");
+  useEffect(() => {
+    setClientToken(crypto.randomUUID());
+  }, []);
 
   const to = people.find((p) => p.id !== from)?.id ?? defaultTo;
   const fromPerson = people.find((p) => p.id === from);
@@ -57,6 +62,7 @@ export default function SettleForm({
   return (
     <form action={formAction} className="space-y-5">
       <input type="hidden" name="trip_id" value={tripId} />
+      <input type="hidden" name="client_token" value={clientToken} />
       <input type="hidden" name="from_person" value={from} />
       <input type="hidden" name="to_person" value={to} />
       <input type="hidden" name="method" value={method} />

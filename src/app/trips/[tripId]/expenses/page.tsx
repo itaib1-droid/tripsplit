@@ -18,6 +18,7 @@ export default async function ExpensesPage({
     .from("expenses")
     .select(EXPENSE_SELECT)
     .eq("trip_id", trip.id)
+    .is("deleted_at", null)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 

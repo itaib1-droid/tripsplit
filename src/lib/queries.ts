@@ -68,6 +68,7 @@ export async function loadTripData(
     .from("expenses")
     .select(EXPENSE_SELECT)
     .eq("trip_id", tripId)
+    .is("deleted_at", null)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -171,6 +172,7 @@ export async function getExpenseDefaults(
     .from("expenses")
     .select("*")
     .eq("trip_id", tripId)
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(DEFAULTS_SAMPLE);
 
@@ -231,7 +233,7 @@ export async function loadPartnershipTrips(
   const tripIds = tripRows.map((t) => t.id);
 
   const [{ data: expenses }, { data: settlements }] = await Promise.all([
-    supabase.from("expenses").select(EXPENSE_SELECT).in("trip_id", tripIds),
+    supabase.from("expenses").select(EXPENSE_SELECT).in("trip_id", tripIds).is("deleted_at", null),
     supabase.from("settlements").select("*").in("trip_id", tripIds),
   ]);
 

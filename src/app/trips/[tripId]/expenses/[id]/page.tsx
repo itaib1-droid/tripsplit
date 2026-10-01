@@ -25,6 +25,7 @@ export default async function EditExpensePage({
     .select(EXPENSE_SELECT)
     .eq("id", id)
     .eq("trip_id", trip.id)
+    .is("deleted_at", null)
     .maybeSingle();
 
   const expense = data as ExpenseWithSplits | null;

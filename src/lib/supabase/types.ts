@@ -67,6 +67,8 @@ export type ExpenseRow = {
   date: string;
   note: string | null;
   receipt_url: string | null;
+  client_token: string | null;
+  deleted_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -87,6 +89,7 @@ export type SettlementRow = {
   currency: CurrencyCode;
   method: SettlementMethod;
   date: string;
+  client_token: string | null;
   created_at: string;
 };
 
@@ -211,6 +214,7 @@ export type Database = {
           p_exchange_rate?: string | null;
           p_converted_amount_minor?: number | null;
           p_rate_approximate?: boolean;
+          p_client_token?: string | null;
         };
         Returns: string;
       };
@@ -236,6 +240,10 @@ export type Database = {
         Args: { p_expense_id: string };
         Returns: undefined;
       };
+      restore_expense: {
+        Args: { p_expense_id: string };
+        Returns: undefined;
+      };
       add_settlement: {
         Args: {
           p_trip_id: string;
@@ -244,6 +252,7 @@ export type Database = {
           p_amount_minor: number;
           p_method: SettlementMethod;
           p_date?: string;
+          p_client_token?: string | null;
         };
         Returns: string;
       };

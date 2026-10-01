@@ -87,6 +87,15 @@ export default function ExpenseForm({
     initial?.splitValues ?? {},
   );
 
+  // Idempotency: one token per form mount. Generated in an effect (client-only)
+  // to avoid an SSR/hydration mismatch. A successful add navigates away, so the
+  // next add remounts with a fresh token; retries of THIS submit reuse it, so a
+  // dropped-response double-tap dedupes to one expense.
+  const [clientToken, setClientToken] = useState("");
+  useEffect(() => {
+    setClientToken(crypto.randomUUID());
+  }, []);
+
   // Default the date to the device's today, not the server's.
   useEffect(() => {
     if (initial) return;
@@ -241,6 +250,7 @@ export default function ExpenseForm({
   return (
     <form action={formAction} className="space-y-5">
       <input type="hidden" name="trip_id" value={tripId} />
+      <input type="hidden" name="client_token" value={clientToken} />
       {initial ? (
         <input type="hidden" name="expense_id" value={initial.id} />
       ) : null}
