@@ -21,7 +21,12 @@ export default async function LoginPage({
         pendingLabel="Logging in…"
         next={next}
       />
-      <div className="mt-6 text-sm text-gray-300">
+      <div className="mt-4 text-sm text-gray-300">
+        <Link href="/forgot-password" className="text-white underline">
+          Forgot your password?
+        </Link>
+      </div>
+      <div className="mt-2 text-sm text-gray-300">
         New here?{" "}
         <Link
           href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}

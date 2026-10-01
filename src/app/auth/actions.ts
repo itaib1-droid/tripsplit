@@ -3,7 +3,13 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { credentialsSchema, newPasswordSchema, parseForm } from "@/lib/validation";
+import { siteUrl } from "@/lib/supabase/env";
+import {
+  credentialsSchema,
+  newPasswordSchema,
+  parseForm,
+  resetRequestSchema,
+} from "@/lib/validation";
 
 export type AuthState = {
   error?: string;
@@ -66,6 +72,31 @@ export async function logOut() {
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+export async function requestPasswordReset(
+  _prev: AuthState,
+  formData: FormData,
+): Promise<AuthState> {
+  const parsed = parseForm(resetRequestSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
+  const { email } = parsed.data;
+
+  const supabase = await createClient();
+  // The recovery link lands on our callback route, which exchanges the code
+  // for a short-lived session and forwards to the reset-password page. The
+  // redirect base must be on the Supabase redirect-URL allowlist.
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${siteUrl()}/auth/callback?next=/reset-password`,
+  });
+
+  // Always answer the same way, whether or not the address has an account, so
+  // this page can't be used to discover who is registered.
+  return {
+    message:
+      "If that email has an account, a reset link is on its way. " +
+      "Check your inbox.",
+  };
 }
 
 export async function changePassword(

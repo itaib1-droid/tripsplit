@@ -104,6 +104,10 @@ export const credentialsSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters for your password."),
 });
 
+export const resetRequestSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
+});
+
 export const newPasswordSchema = z
   .object({
     password: z.string().min(8, "Use at least 8 characters for your password."),
