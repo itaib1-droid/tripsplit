@@ -26,8 +26,10 @@ export default function DeleteExpenseButton({
   function onConfirm() {
     startTransition(async () => {
       await deleteExpense(expenseId);
+      // Navigate only — do NOT refresh(): refreshing here races the navigation
+      // and can re-render this edit page, whose expense is now soft-deleted and
+      // filtered out, producing a 404. Home is dynamic and refetches on its own.
       router.replace(`/trips/${tripId}/home?undo=${expenseId}`);
-      router.refresh();
     });
   }
 

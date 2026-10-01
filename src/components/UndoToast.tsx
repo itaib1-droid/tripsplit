@@ -35,8 +35,8 @@ export default function UndoToast({
     startTransition(async () => {
       await restoreExpense(expenseId);
       setVisible(false);
+      // Changing the query (dropping ?undo) refetches Home on its own; no refresh race.
       router.replace(`/trips/${tripId}/home`);
-      router.refresh();
     });
   }
 
