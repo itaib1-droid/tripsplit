@@ -4,13 +4,16 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireTrip } from "@/lib/auth";
-import { getCurrency, isCurrencyCode } from "@/lib/currencies";
-import { isCategoryId } from "@/lib/categories";
+import { getCurrency } from "@/lib/currencies";
 import { convertMinor, isValidRate, parseAmountToMinor } from "@/lib/money";
-import { computeSplit, isSplitMethod } from "@/lib/split";
+import { computeSplit } from "@/lib/split";
+import {
+  expenseInputSchema,
+  parseForm,
+  settlementInputSchema,
+} from "@/lib/validation";
 import { fetchLiveRate } from "@/lib/fx";
 import { getExpenseDefaults } from "@/lib/queries";
-import type { SettlementMethod } from "@/lib/supabase/types";
 
 export type ExpenseFormState = { error?: string };
 
@@ -20,35 +23,34 @@ export type ExpenseFormState = { error?: string };
  * trusted — and the database re-checks that the splits sum to the expense.
  */
 async function buildExpensePayload(formData: FormData) {
-  const tripId = String(formData.get("trip_id") ?? "");
+  // First gate: shape validation (Zod). Business rules (membership) and the
+  // money/split maths stay below, with the DB as the final backstop.
+  const parsed = parseForm(expenseInputSchema, formData);
+  if (!parsed.success) return { error: parsed.error } as const;
+  const {
+    trip_id: tripId,
+    description,
+    category,
+    currency,
+    paid_by: paidBy,
+    split_method: method,
+    date,
+  } = parsed.data;
+  const note = (parsed.data.note ?? "").trim();
+  const rateRaw = (parsed.data.exchange_rate ?? "").trim();
+
   const context = await requireTrip(tripId);
   const { trip, members: people } = context;
 
-  const description = String(formData.get("description") ?? "").trim();
-  const category = String(formData.get("category") ?? "");
-  const currency = String(formData.get("currency") ?? "");
-  const paidBy = String(formData.get("paid_by") ?? "");
-  const method = String(formData.get("split_method") ?? "");
-  const date = String(formData.get("date") ?? "");
-  const note = String(formData.get("note") ?? "").trim();
-  const amountRaw = String(formData.get("amount") ?? "");
-  const rateRaw = String(formData.get("exchange_rate") ?? "").trim();
-
-  if (!description) return { error: "Give the expense a description." } as const;
-  if (!isCategoryId(category)) return { error: "Pick a category." } as const;
-  if (!isCurrencyCode(currency)) return { error: "Pick a currency." } as const;
-  if (!isSplitMethod(method)) return { error: "Pick a split method." } as const;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Pick a valid date." } as const;
   if (!people.some((p) => p.id === paidBy)) {
     return { error: "Whoever paid must be on this trip." } as const;
   }
 
   const decimals = getCurrency(currency).decimals;
-  const amountMinor = parseAmountToMinor(amountRaw, decimals);
+  const amountMinor = parseAmountToMinor(parsed.data.amount, decimals);
   if (amountMinor === null || amountMinor <= 0) {
     return { error: "Enter an amount greater than zero." } as const;
   }
-
   const values = people.map((p) => String(formData.get(`split_${p.id}`) ?? ""));
   const split = computeSplit(method, amountMinor, values, decimals);
   if (!split.shares) {
@@ -204,33 +206,32 @@ export async function addSettlement(
   _prev: SettlementFormState,
   formData: FormData,
 ): Promise<SettlementFormState> {
-  const tripId = String(formData.get("trip_id") ?? "");
-  const { trip, members: people } = await requireTrip(tripId);
+  const parsed = parseForm(settlementInputSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
+  const {
+    trip_id: tripId,
+    from_person: from,
+    to_person: to,
+    method,
+    date,
+  } = parsed.data;
 
-  const from = String(formData.get("from_person") ?? "");
-  const to = String(formData.get("to_person") ?? "");
-  const method = String(formData.get("method") ?? "") as SettlementMethod;
-  const date = String(formData.get("date") ?? "");
-  const amountRaw = String(formData.get("amount") ?? "");
+  const { trip, members: people } = await requireTrip(tripId);
 
   if (!people.some((p) => p.id === from) || !people.some((p) => p.id === to)) {
     return { error: "Both people must be on this trip." };
   }
   if (from === to) return { error: "A settlement needs two different people." };
-  if (!["cash", "bank_transfer", "other"].includes(method)) {
-    return { error: "Pick how it was paid." };
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Pick a valid date." };
 
   // Settlements are always in the trip's base currency (MVP decision), so the
   // balance never needs a second exchange rate to stay exact.
   const decimals = getCurrency(trip.base_currency).decimals;
-  const amountMinor = parseAmountToMinor(amountRaw, decimals);
+  const amountMinor = parseAmountToMinor(parsed.data.amount, decimals);
   if (amountMinor === null || amountMinor <= 0) {
     return { error: "Enter an amount greater than zero." };
   }
 
-  const clientToken = String(formData.get("client_token") ?? "") || null;
+  const clientToken = parsed.data.client_token ?? null;
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("add_settlement", {

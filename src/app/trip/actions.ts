@@ -3,8 +3,17 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isCurrencyCode, getCurrency } from "@/lib/currencies";
+import { getCurrency } from "@/lib/currencies";
 import { parseAmountToMinor } from "@/lib/money";
+import {
+  inviteSchema,
+  joinSchema,
+  pairingSchema,
+  parseForm,
+  profileSchema,
+  tripCreateSchema,
+  tripSettingsSchema,
+} from "@/lib/validation";
 
 export type FormState = { error?: string; message?: string };
 
@@ -20,14 +29,13 @@ export async function createPartnership(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const displayName = String(formData.get("display_name") ?? "").trim();
-  const color = String(formData.get("color") ?? "#FFFFFF");
-  if (!displayName) return { error: "Enter the name your partner will see." };
+  const parsed = parseForm(pairingSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("create_partnership", {
-    p_display_name: displayName,
-    p_color: color,
+    p_display_name: parsed.data.display_name,
+    p_color: parsed.data.color ?? "#FFFFFF",
   });
   if (error) return { error: readableError(error) };
 
@@ -39,17 +47,14 @@ export async function acceptPartnershipInvite(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const token = String(formData.get("token") ?? "");
-  const displayName = String(formData.get("display_name") ?? "").trim();
-  const color = String(formData.get("color") ?? "#FFFFFF");
-  if (!token) return { error: "This invite link is not valid." };
-  if (!displayName) return { error: "Enter the name your partner will see." };
+  const parsed = parseForm(joinSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_partnership_invite", {
-    p_token: token,
-    p_display_name: displayName,
-    p_color: color,
+    p_token: parsed.data.token,
+    p_display_name: parsed.data.display_name,
+    p_color: parsed.data.color ?? "#FFFFFF",
   });
   if (error) return { error: readableError(error) };
 
@@ -61,12 +66,12 @@ export async function createPartnershipInvite(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim();
-  if (!email) return { error: "Enter your partner's email address." };
+  const parsed = parseForm(inviteSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("create_partnership_invite", {
-    p_email: email,
+    p_email: parsed.data.email,
   });
   if (error) return { error: readableError(error) };
 
@@ -80,17 +85,13 @@ export async function createTrip(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const name = String(formData.get("name") ?? "").trim();
-  const currency = String(formData.get("base_currency") ?? "");
-  if (!name) return { error: "Give the trip a name." };
-  if (!isCurrencyCode(currency)) {
-    return { error: `Pick a base currency.` };
-  }
+  const parsed = parseForm(tripCreateSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_trip", {
-    p_name: name,
-    p_base_currency: currency,
+    p_name: parsed.data.name,
+    p_base_currency: parsed.data.base_currency,
   });
   if (error) return { error: readableError(error) };
 
@@ -102,13 +103,12 @@ export async function updateTripSettings(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const tripId = String(formData.get("trip_id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  const currency = String(formData.get("base_currency") ?? "");
-  const budgetRaw = String(formData.get("budget") ?? "").trim();
-
-  if (!name) return { error: "The trip needs a name." };
-  if (!isCurrencyCode(currency)) return { error: "Pick a base currency." };
+  const parsed = parseForm(tripSettingsSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
+  const tripId = parsed.data.trip_id;
+  const name = parsed.data.name;
+  const currency = parsed.data.base_currency;
+  const budgetRaw = (parsed.data.budget ?? "").trim();
 
   const update: {
     name: string;
@@ -154,16 +154,14 @@ export async function updateProfile(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const memberId = String(formData.get("person_id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  const color = String(formData.get("color") ?? "#FFFFFF");
-  if (!name) return { error: "Your name cannot be empty." };
+  const parsed = parseForm(profileSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("partnership_members")
-    .update({ name, color })
-    .eq("id", memberId);
+    .update({ name: parsed.data.name, color: parsed.data.color ?? "#FFFFFF" })
+    .eq("id", parsed.data.person_id);
   if (error) return { error: readableError(error) };
 
   revalidatePath("/", "layout");

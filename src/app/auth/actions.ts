@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { credentialsSchema, newPasswordSchema, parseForm } from "@/lib/validation";
 
 export type AuthState = {
   error?: string;
@@ -19,16 +20,10 @@ export async function signUp(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const parsed = parseForm(credentialsSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
+  const { email, password } = parsed.data;
   const next = safeNext(formData.get("next"));
-
-  if (!email || !password) {
-    return { error: "Enter an email and a password." };
-  }
-  if (password.length < 8) {
-    return { error: "Use at least 8 characters for your password." };
-  }
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({ email, password });
@@ -51,13 +46,10 @@ export async function logIn(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const parsed = parseForm(credentialsSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
+  const { email, password } = parsed.data;
   const next = safeNext(formData.get("next"));
-
-  if (!email || !password) {
-    return { error: "Enter your email and password." };
-  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -80,15 +72,9 @@ export async function changePassword(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const password = String(formData.get("password") ?? "");
-  const confirm = String(formData.get("confirm") ?? "");
-
-  if (password.length < 8) {
-    return { error: "Use at least 8 characters for your password." };
-  }
-  if (password !== confirm) {
-    return { error: "Those two passwords do not match." };
-  }
+  const parsed = parseForm(newPasswordSchema, formData);
+  if (!parsed.success) return { error: parsed.error };
+  const { password } = parsed.data;
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
