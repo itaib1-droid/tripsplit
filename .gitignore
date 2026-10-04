@@ -39,3 +39,6 @@ supabase/.temp
 # Supabase local
 /supabase/.temp/
 /supabase/.branches/
+
+# Database backups (contain real data — never commit)
+/backups/
