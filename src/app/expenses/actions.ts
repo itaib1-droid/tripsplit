@@ -14,6 +14,7 @@ import {
 } from "@/lib/validation";
 import { fetchLiveRate } from "@/lib/fx";
 import { getExpenseDefaults } from "@/lib/queries";
+import { reportError } from "@/lib/observe";
 
 export type ExpenseFormState = { error?: string };
 
@@ -160,7 +161,10 @@ export async function addExpense(
     ...result.payload,
     p_client_token: clientToken,
   });
-  if (error) return { error: readableError(error) };
+  if (error) {
+    reportError("add_expense_failed", error, { tripId: result.context.trip.id });
+    return { error: readableError(error) };
+  }
 
   revalidatePath("/", "layout");
   redirect(`/trips/${result.context.trip.id}/home`);
@@ -182,7 +186,10 @@ export async function updateExpense(
     p_expense_id: expenseId,
     ...rest,
   });
-  if (error) return { error: readableError(error) };
+  if (error) {
+    reportError("update_expense_failed", error, { expenseId });
+    return { error: readableError(error) };
+  }
 
   revalidatePath("/", "layout");
   redirect(`/trips/${result.context.trip.id}/expenses`);
@@ -192,7 +199,8 @@ export async function deleteExpense(expenseId: string): Promise<void> {
   if (!expenseId) return;
 
   const supabase = await createClient();
-  await supabase.rpc("delete_expense", { p_expense_id: expenseId });
+  const { error } = await supabase.rpc("delete_expense", { p_expense_id: expenseId });
+  if (error) reportError("delete_expense_failed", error, { expenseId });
 
   // Revalidate but do NOT redirect from here: the caller navigates client-side.
   // Redirecting from the server re-renders the edit page we are still on, whose
@@ -243,7 +251,10 @@ export async function addSettlement(
     p_date: date,
     p_client_token: clientToken,
   });
-  if (error) return { error: readableError(error) };
+  if (error) {
+    reportError("add_settlement_failed", error, { tripId: trip.id });
+    return { error: readableError(error) };
+  }
 
   revalidatePath("/", "layout");
   redirect(`/trips/${trip.id}/home`);
@@ -252,6 +263,7 @@ export async function addSettlement(
 export async function restoreExpense(expenseId: string): Promise<void> {
   if (!expenseId) return;
   const supabase = await createClient();
-  await supabase.rpc("restore_expense", { p_expense_id: expenseId });
+  const { error } = await supabase.rpc("restore_expense", { p_expense_id: expenseId });
+  if (error) reportError("restore_expense_failed", error, { expenseId });
   revalidatePath("/", "layout");
 }
