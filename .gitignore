@@ -30,3 +30,12 @@ next-env.d.ts
 # supabase local
 supabase/.branches
 supabase/.temp
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# Supabase local
+/supabase/.temp/
+/supabase/.branches/

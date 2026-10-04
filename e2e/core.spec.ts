@@ -1,0 +1,51 @@
+import { test, expect } from "@playwright/test";
+import { login, openTrip } from "./helpers";
+
+test.describe("core journey", () => {
+  test("log in and see the seeded Bali balance", async ({ page }) => {
+    await login(page, "daniel");
+    await expect(page.getByRole("link", { name: /Bali 2026/ })).toBeVisible();
+
+    await openTrip(page, "Bali 2026");
+
+    // Seed: Daniel paid 220, Maya paid 80, each owes 150, Maya repaid 20.
+    // => Maya owes Daniel 50.00 (ILS).
+    await expect(page.getByText(/Maya owes Daniel/)).toBeVisible();
+    await expect(page.getByText(/50\.00/)).toBeVisible();
+  });
+
+  test("add an expense, then delete it with undo", async ({ page }) => {
+    await login(page, "daniel");
+    await openTrip(page, "Bali 2026");
+
+    // Add.
+    await page.getByRole("link", { name: "Add expense" }).click();
+    await expect(page).toHaveURL(/\/expenses\/new/);
+    await page.locator('input[name="description"]').fill("Taxi to airport");
+    await page.locator('input[name="amount"]').fill("100");
+    await page.getByRole("button", { name: "Add expense" }).click();
+
+    await expect(page).toHaveURL(/\/home/, { timeout: 30_000 });
+    await expect(page.getByText("Taxi to airport")).toBeVisible();
+
+    // Open it from the full expenses list and delete it.
+    await page.goto(await currentExpensesUrl(page));
+    await page.getByText("Taxi to airport").click();
+    await expect(page).toHaveURL(/\/expenses\/[^/]+$/);
+    await page.getByRole("button", { name: "Delete expense" }).click();
+    await page.getByRole("button", { name: "Yes, delete" }).click();
+
+    // Back on Home, the row is gone and an Undo offer appears.
+    await expect(page).toHaveURL(/\/home/, { timeout: 30_000 });
+    await expect(page.getByText("Taxi to airport")).toHaveCount(0);
+
+    // Undo restores it.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("Taxi to airport")).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+/** Derive the current trip's expenses URL from the home URL. */
+async function currentExpensesUrl(page: import("@playwright/test").Page) {
+  return page.url().replace(/\/home.*$/, "/expenses");
+}
