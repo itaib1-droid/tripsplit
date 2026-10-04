@@ -1,4 +1,4 @@
--- TripSplit — schema
+-- TripSplit -- schema
 -- Money is stored ONLY as integers in minor units (agorot / cents).
 -- Balances are never stored; they are derived from expenses + splits +
 -- settlements. See src/lib/balance.ts.
@@ -93,7 +93,7 @@ create table if not exists public.expenses (
   -- split_method is an addition to the spec's column list. Section 5 requires
   -- each row to display its split method, and it cannot be reconstructed from
   -- the stored shares alone (a 50/50 "custom" is indistinguishable from
-  -- "equal"). Display only — it never feeds the balance.
+  -- "equal"). Display only -- it never feeds the balance.
   split_method            text not null default 'equal'
                             check (split_method in ('equal', 'custom', 'percentage', 'shares')),
   date                    date not null default current_date,

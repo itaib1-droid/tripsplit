@@ -1,4 +1,4 @@
--- TripSplit — data integrity.
+-- TripSplit -- data integrity.
 -- Every invariant the balance depends on is enforced here, in the database,
 -- so no client bug or race can produce an inconsistent balance.
 

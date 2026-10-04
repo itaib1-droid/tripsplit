@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import ExpenseRow from "./ExpenseRow";
 import { GlassCard, inputClass } from "./ui";
 import { CATEGORIES, CATEGORY_IDS, categoryLabel } from "@/lib/categories";

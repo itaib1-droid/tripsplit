@@ -1,4 +1,4 @@
--- TripSplit — mutation API.
+-- TripSplit -- mutation API.
 -- These run SECURITY DEFINER, so each one re-checks membership itself.
 -- Expenses are written here rather than from the client because an expense and
 -- its splits must land in ONE transaction for the "splits sum to the expense"
@@ -263,7 +263,7 @@ begin
     note                   = nullif(btrim(coalesce(p_note, '')), '')
   where id = p_expense_id;
 
-  -- Splits are replaced wholesale, never patched — the deferred constraint
+  -- Splits are replaced wholesale, never patched -- the deferred constraint
   -- re-verifies the total at commit.
   delete from public.expense_splits where expense_id = p_expense_id;
 

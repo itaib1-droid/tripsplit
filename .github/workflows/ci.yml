@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel superseded runs on the same ref so CI isn't doing stale work.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint · Types · Unit · Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The user's hard rule: migrations must be ASCII-only, because the
+      # Supabase SQL editor re-encodes pasted non-ASCII and has corrupted a
+      # currency symbol before. Fail fast if a stray em-dash or smart quote
+      # creeps in.
+      - name: Migrations are ASCII-only
+        run: |
+          if LC_ALL=C grep -lnP '[^\x00-\x7F]' supabase/migrations/*.sql; then
+            echo "::error::Non-ASCII characters found in migrations (see files above). Use ASCII, and chr(n) for any symbol."
+            exit 1
+          fi
+          echo "All migrations are ASCII-only."
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # Build-time placeholders: every data-touching route is dynamic, so
+          # no real Supabase call happens during the build — these only satisfy
+          # the env guard in src/lib/supabase/env.ts.
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_SITE_URL: https://example.com
+
+  integration:
+    name: DB integration (RLS · constraints · money)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          # UTF8 template with C collation, so both runners' CREATE DATABASE
+          # (plain, and template0) get an encoding where chr(8362) etc. apply.
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install psql client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Base schema + seed assertions (01, 02)
+        run: bash supabase/test/run-local-verify.sh
+
+      - name: Full chain + isolation + money + RLS/constraints (03, 04, 05)
+        run: bash supabase/test/run-full-verify.sh

@@ -1,4 +1,4 @@
--- TripSplit — Row Level Security.
+-- TripSplit -- Row Level Security.
 -- Every policy resolves to: "is auth.uid() one of this trip's two people?"
 -- Writes that create membership or money go through SECURITY DEFINER functions
 -- (0005_rpc.sql) so their invariants are checked in one transaction; the client

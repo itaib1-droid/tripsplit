@@ -1,4 +1,4 @@
--- TripSplit — realtime.
+-- TripSplit -- realtime.
 -- Both people watch the same trip, so every table the balance or the feed
 -- reads from is published. RLS still applies to what each client receives.
 
