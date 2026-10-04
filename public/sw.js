@@ -6,13 +6,14 @@
  * because they carry one couple's financial data and a stale balance is worse
  * than no balance. Offline support is Phase 2 and belongs here when it lands.
  */
-const CACHE = "tripsplit-static-v1";
+const CACHE = "tripsplit-static-v2";
 
 const PRECACHE = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
+  "/offline.html",
 ];
 
 self.addEventListener("install", (event) => {
@@ -47,6 +48,18 @@ function isCacheable(url) {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+
+  // Navigations go to the network (never a stale balance from cache). When the
+  // network is unreachable, show a plain "you're offline" page instead of the
+  // browser's dinosaur — honest, and it never implies live data.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.match("/offline.html").then((hit) => hit ?? Response.error()),
+      ),
+    );
+    return;
+  }
 
   const url = new URL(request.url);
   if (!isCacheable(url)) return; // Everything else: straight to the network.
