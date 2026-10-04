@@ -1,7 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3000;
-const baseURL = `http://127.0.0.1:${PORT}`;
+// localhost (not 127.0.0.1) so the host matches NEXT_PUBLIC_SITE_URL and the
+// Supabase site_url — the auth cookies set during password reset are
+// host-scoped, and a 127/localhost split silently drops the session.
+const baseURL = `http://localhost:${PORT}`;
 
 /**
  * E2E runs against the LOCAL Supabase stack (supabase start) seeded by

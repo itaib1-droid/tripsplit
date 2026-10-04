@@ -28,8 +28,12 @@ test("an expense one partner adds shows up for the other in realtime", async ({
     await daniel.getByRole("button", { name: "Add expense" }).click();
     await expect(daniel).toHaveURL(/\/home/, { timeout: 30_000 });
 
-    // Maya never reloaded — realtime brings the new row to her Home.
-    await expect(maya.getByText(label)).toBeVisible({ timeout: 30_000 });
+    // Maya never reloaded — realtime brings the new row to her Home. The label
+    // shows in both the expense list and the activity feed, so scope to the
+    // expense row (a link) to stay unambiguous.
+    await expect(
+      maya.getByRole("link", { name: new RegExp(label) }),
+    ).toBeVisible({ timeout: 30_000 });
   } finally {
     await danielCtx.close();
     await mayaCtx.close();

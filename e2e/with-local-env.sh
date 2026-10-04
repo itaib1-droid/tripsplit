@@ -12,6 +12,6 @@ eval "$($SB status -o env | grep -E '^(API_URL|ANON_KEY)=')"
 
 export NEXT_PUBLIC_SUPABASE_URL="${API_URL:?supabase is not running (run: supabase start)}"
 export NEXT_PUBLIC_SUPABASE_ANON_KEY="${ANON_KEY:?anon key missing from supabase status}"
-export NEXT_PUBLIC_SITE_URL="http://127.0.0.1:3000"
+export NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 
 exec "$@"
