@@ -17,7 +17,8 @@ test.describe("core journey", () => {
     // => Maya owes Daniel 50.00 (ILS). The heading animates character by
     // character with non-breaking spaces, so match whitespace-tolerantly.
     await expect(page.getByText(/Maya\s+owes\s+Daniel/)).toBeVisible();
-    await expect(page.getByText(/50\.00/)).toBeVisible();
+    // Anchor on the symbol so this doesn't also match the "each owes" ₪150.00.
+    await expect(page.getByText(/₪50\.00/)).toBeVisible();
   });
 
   test("add an expense, then delete it with undo", async ({ page }) => {
