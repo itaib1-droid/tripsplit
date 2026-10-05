@@ -12,6 +12,7 @@
     "test:e2e": "bash e2e/with-local-env.sh next build && playwright test"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.4.0",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.112.4",
     "@vercel/speed-insights": "^2.0.0",

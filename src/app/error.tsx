@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import * as Sentry from "@sentry/nextjs";
 
 /**
  * Route-level error boundary. Renders a calm fallback instead of a white
@@ -16,6 +17,8 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
+    // Report it (so it reaches us), not just display it.
+    Sentry.captureException(error);
     console.error(
       JSON.stringify({
         level: "error",

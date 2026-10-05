@@ -132,13 +132,35 @@ seeds two confirmed accounts (`daniel`/`maya@example.com` / `tripsplit123`).
 
 ## Observability
 
+- **Error monitoring — Sentry.** Client, server and edge are initialised from
+  `instrumentation-client.ts` / `sentry.server.config.ts` / `sentry.edge.config.ts`;
+  server component / route / action errors are captured via `onRequestError`,
+  and the error boundaries call `Sentry.captureException`, so a crash on a
+  partner's phone is *reported*, not just displayed. It's a no-op until you set
+  `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_DSN` for the server) in the environment.
+
+  _Source maps:_ automatic upload normally comes from Sentry's `withSentryConfig`
+  build plugin, which is currently incompatible with Next 16's Turbopack build
+  (`@sentry/nextjs@11`). Until that's resolved, server stack traces are already
+  readable; for readable *client* traces, upload maps from the Vercel build with
+  `@sentry/cli` (`sentry-cli sourcemaps inject .next && sentry-cli sourcemaps
+  upload .next --release "$VERCEL_GIT_COMMIT_SHA"`) using `SENTRY_ORG` /
+  `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN`.
+
+- **Uptime.** `GET /api/health` does a real anonymous DB round-trip and returns
+  `200 {status:"ok"}` or `503`. `.github/workflows/uptime.yml` probes production
+  every ~15 min and fails (emailing the owner) when it's down; point a dedicated
+  monitor (UptimeRobot, free) at the same URL for faster alerts.
+
 - **Speed Insights** (`@vercel/speed-insights`) reports real-user web-vitals —
   enable it for the project in the Vercel dashboard.
+
 - **Error boundaries** (`src/app/error.tsx`, `global-error.tsx`) show a calm
-  fallback and capture the error (with `digest` for server correlation).
+  fallback and report the error (with `digest` for server correlation).
+
 - **Structured logs** go through `src/lib/observe.ts` (`logEvent` /
   `reportError`) — one JSON line per event, secrets redacted, parseable by
-  Vercel's log drain. It's the single seam to later forward to Sentry.
+  Vercel's log drain.
 
 ## Backups & recovery
 

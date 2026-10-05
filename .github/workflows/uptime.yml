@@ -1,0 +1,31 @@
+name: Uptime
+
+# Basic uptime monitoring: probe the production health endpoint on a schedule
+# and fail (which emails the repo owner) if it's down or the DB is unreachable.
+# GitHub's scheduler is best-effort — for faster/SMS alerts, also point a
+# dedicated monitor (e.g. UptimeRobot, free) at the same /api/health URL.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe /api/health
+        env:
+          # Override by setting a repo variable HEALTH_URL; defaults to prod.
+          HEALTH_URL: ${{ vars.HEALTH_URL || 'https://tripsplit-itai7.vercel.app/api/health' }}
+        run: |
+          echo "Probing $HEALTH_URL"
+          body=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$HEALTH_URL") || {
+            echo "::error::Could not reach $HEALTH_URL"; exit 1;
+          }
+          code=$(printf '%s' "$body" | tail -1)
+          payload=$(printf '%s' "$body" | sed '$d')
+          echo "HTTP $code — $payload"
+          if [ "$code" != "200" ]; then
+            echo "::error::Health check failed ($code): $payload"
+            exit 1
+          fi
