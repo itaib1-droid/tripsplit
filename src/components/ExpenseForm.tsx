@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ExpenseFormState } from "@/app/expenses/actions";
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "@/lib/categories";
 import { CURRENCIES, CURRENCY_CODES, type CurrencyCode } from "@/lib/currencies";
@@ -13,6 +14,9 @@ import {
   type SplitMethod,
 } from "@/lib/split";
 import type { PersonRow } from "@/lib/supabase/types";
+import { cacheRate, getCachedRate } from "@/lib/fx-cache";
+import { buildExpenseWrite } from "@/lib/offline-mutations";
+import { useOfflineQueue } from "./OfflineQueueProvider";
 import CategoryIcon from "./CategoryIcon";
 import { Avatar, ErrorNote, Field, PrimaryButton, inputClass } from "./ui";
 
@@ -63,6 +67,51 @@ export default function ExpenseForm({
     action,
     {},
   );
+  const { online, enqueue } = useOfflineQueue();
+  const router = useRouter();
+  const [offlineError, setOfflineError] = useState<string | null>(null);
+
+  // When we can't reach the server, don't let the server action run — build the
+  // same RPC payload client-side, queue it, and show it optimistically. The
+  // queued write replays (idempotently, by client_token) once we reconnect.
+  // Only new expenses are queued; editing an existing one needs the server.
+  async function handleOfflineSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (online || initial) return; // let the server action run
+    e.preventDefault();
+    setOfflineError(null);
+    const fd = new FormData(e.currentTarget);
+    const cur = String(fd.get("currency") ?? "") as CurrencyCode;
+    const manualRate = String(fd.get("exchange_rate") ?? "").trim();
+    const result = buildExpenseWrite({
+      tripId,
+      baseCurrency,
+      members: people.map((p) => ({ id: p.id })),
+      description: String(fd.get("description") ?? ""),
+      category: String(fd.get("category") ?? ""),
+      currency: cur,
+      paidBy: String(fd.get("paid_by") ?? ""),
+      method: String(fd.get("split_method") ?? "") as SplitMethod,
+      date: String(fd.get("date") ?? ""),
+      note: String(fd.get("note") ?? ""),
+      amount: String(fd.get("amount") ?? ""),
+      splitValues: Object.fromEntries(
+        people.map((p) => [p.id, String(fd.get(`split_${p.id}`) ?? "")]),
+      ),
+      clientToken: String(fd.get("client_token") ?? ""),
+      cachedRate:
+        cur === baseCurrency
+          ? null
+          : manualRate
+            ? { rate: manualRate, date: date, cachedAt: 0 }
+            : getCachedRate(cur, baseCurrency),
+    });
+    if ("error" in result) {
+      setOfflineError(result.error);
+      return;
+    }
+    await enqueue(result.write);
+    router.push(`/trips/${tripId}/home`);
+  }
 
   const [amount, setAmount] = useState(initial?.amount ?? "");
   const [currency, setCurrency] = useState<CurrencyCode>(
@@ -78,7 +127,7 @@ export default function ExpenseForm({
   const [date, setDate] = useState(initial?.date ?? defaults.date);
   const [rate, setRate] = useState(initial?.exchangeRate ?? defaults.exchangeRate);
   // How the current rate got there, for the note under the field.
-  type RateStatus = "idle" | "loading" | "live" | "manual" | "failed";
+  type RateStatus = "idle" | "loading" | "live" | "manual" | "failed" | "cached";
   const [rateStatus, setRateStatus] = useState<RateStatus>(
     initial?.exchangeRate ? "manual" : "idle",
   );
@@ -120,10 +169,20 @@ export default function ExpenseForm({
       setRate(data.rate);
       setRateDate(data.date);
       setRateStatus("live");
+      // Remember it so this currency can still be added while offline.
+      cacheRate(from, baseCurrency, data.rate, data.date);
     } catch {
-      // Leave the field empty; the server will try again and, failing that,
-      // fall back to the last known rate.
-      setRateStatus("failed");
+      // Offline (or the proxy failed): fall back to the last rate we cached for
+      // this currency, so a foreign-currency expense can still be entered. The
+      // rate shown here is the rate that will be saved, flagged approximate.
+      const cached = getCachedRate(from, baseCurrency);
+      if (cached) {
+        setRate(cached.rate);
+        setRateDate(cached.date);
+        setRateStatus("cached");
+      } else {
+        setRateStatus("failed");
+      }
     }
   }
 
@@ -248,7 +307,7 @@ export default function ExpenseForm({
             : null;
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={handleOfflineSubmit} className="space-y-5">
       <input type="hidden" name="trip_id" value={tripId} />
       <input type="hidden" name="client_token" value={clientToken} />
       {initial ? (
@@ -520,6 +579,7 @@ export default function ExpenseForm({
       </details>
 
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
+      {offlineError ? <ErrorNote>{offlineError}</ErrorNote> : null}
 
       {/* Pinned above the bottom nav: on a long form the primary action must
           never be something you have to scroll to find, or worse, something

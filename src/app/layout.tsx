@@ -3,6 +3,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import PWA from "@/components/PWA";
 import OfflineBanner from "@/components/OfflineBanner";
 import OfflineQueueProvider from "@/components/OfflineQueueProvider";
+import OfflineQueueStatus from "@/components/OfflineQueueStatus";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -50,7 +51,10 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased">
-        <OfflineQueueProvider>{children}</OfflineQueueProvider>
+        <OfflineQueueProvider>
+          {children}
+          <OfflineQueueStatus />
+        </OfflineQueueProvider>
         <OfflineBanner />
         <PWA />
         <SpeedInsights />
