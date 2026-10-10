@@ -178,3 +178,34 @@ converting to a 2-decimal one would have been 100x off. Conversion now scales by
 10^(targetDecimals − sourceDecimals) on BigInt and is covered by cross-decimal
 tests. `decimals` is the practical minor-unit count (0 for whole-unit money), so
 those currencies neither ask for nor show cents.
+
+### Offline write queue, and its warm-page boundary
+
+Adding an expense works offline: the submission is built client-side and queued
+in IndexedDB (keyed by the idempotency `client_token`), then replayed through
+the browser Supabase client on reconnect. Reconnect is detected with a real
+`/api/health` probe, not `navigator.onLine` (which reports online on a captive
+portal or a dead link); the `online` event is only a hint to probe. A replay
+that hits an expired JWT refreshes the session and retries; a permanently
+rejected write (constraint violation, deleted trip) becomes a visible,
+resolvable failure and never blocks the rest of the queue. Foreign-currency
+expenses offline use the rate cached when the form last fetched it, stored with
+`rate_approximate = true` — the rate shown offline is the rate that gets saved.
+
+**Boundary — this needs a WARM page.** The add-expense form is a client overlay
+on a page that is already loaded, which is what lets it open and submit with no
+network. A **cold start or a refresh while offline still shows `offline.html`**,
+because the service worker caches assets only and deliberately does not cache
+pages — a stale balance is worse than none (see the service-worker note above).
+So offline-add covers "the app is open, signal drops, let me add the taxi", not
+"open the app fresh with no connection." It is not "works fully offline."
+
+**Add goes through the queue even when online.** To let the form live in an
+overlay (no navigation to open or close), a new expense always enqueues and the
+queue flushes immediately when online, instead of posting to the `addExpense`
+server action. The database still enforces every invariant (integrity triggers,
+RLS, idempotent `client_token`), and the client runs the same split/validation
+and FX maths, so correctness is unchanged; what moves off the server for a new
+expense is the Zod shape-gate and the save-time rate re-fetch, both of which the
+DB constraints and the cached/fetched rate already cover. Editing an existing
+expense still uses the server action and is blocked while offline.
