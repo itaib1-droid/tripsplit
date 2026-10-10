@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import PWA from "@/components/PWA";
 import OfflineBanner from "@/components/OfflineBanner";
+import OfflineQueueProvider from "@/components/OfflineQueueProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -49,7 +50,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased">
-        {children}
+        <OfflineQueueProvider>{children}</OfflineQueueProvider>
         <OfflineBanner />
         <PWA />
         <SpeedInsights />
