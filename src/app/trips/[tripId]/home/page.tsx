@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ActivityFeed from "@/components/ActivityFeed";
-import AddExpenseButton from "@/components/AddExpenseButton";
+import AddExpenseOverlay from "@/components/AddExpenseOverlay";
 import UndoToast from "@/components/UndoToast";
 import BalanceStatement from "@/components/BalanceStatement";
 import ExpenseRow from "@/components/ExpenseRow";
@@ -9,7 +9,7 @@ import { GlassCard } from "@/components/ui";
 import { requireTrip } from "@/lib/auth";
 import { describeBalance } from "@/lib/balance";
 import { formatMinor } from "@/lib/money";
-import { loadActivity, loadBalance } from "@/lib/queries";
+import { getExpenseDefaults, loadActivity, loadBalance } from "@/lib/queries";
 
 const RECENT_COUNT = 5;
 
@@ -24,9 +24,10 @@ export default async function HomePage({
   const { undo } = await searchParams;
   const { trip, me, members } = await requireTrip(tripId);
   const people = members;
-  const [{ expenses, balance }, activity] = await Promise.all([
+  const [{ expenses, balance }, activity, defaults] = await Promise.all([
     loadBalance(trip.id, people.map((p) => p.id), trip.base_currency),
     loadActivity(trip.id, 8),
+    getExpenseDefaults(trip.id, me.id, trip.base_currency),
   ]);
 
   const names = Object.fromEntries(people.map((p) => [p.id, p.name]));
@@ -120,7 +121,12 @@ export default async function HomePage({
 
       <ActivityFeed activity={activity} people={people} />
 
-      <AddExpenseButton tripId={trip.id} />
+      <AddExpenseOverlay
+        tripId={trip.id}
+        people={members}
+        baseCurrency={trip.base_currency}
+        defaults={defaults}
+      />
       {undo ? <UndoToast tripId={trip.id} expenseId={undo} /> : null}
     </div>
   );

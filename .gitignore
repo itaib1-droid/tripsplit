@@ -42,3 +42,6 @@ supabase/.temp
 
 # Database backups (contain real data — never commit)
 /backups/
+
+# graphify knowledge-graph outputs
+/graphify-out/

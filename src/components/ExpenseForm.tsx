@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ExpenseFormState } from "@/app/expenses/actions";
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "@/lib/categories";
 import { CURRENCIES, CURRENCY_CODES, type CurrencyCode } from "@/lib/currencies";
@@ -48,6 +47,7 @@ export default function ExpenseForm({
   action,
   submitLabel,
   onCancelHref,
+  onClose,
   children,
 }: {
   tripId: string;
@@ -60,7 +60,10 @@ export default function ExpenseForm({
     formData: FormData,
   ) => Promise<ExpenseFormState>;
   submitLabel: string;
-  onCancelHref: string;
+  /** Edit route: a Link target for Cancel. */
+  onCancelHref?: string;
+  /** Overlay (add): close the drawer — also called after a successful enqueue. */
+  onClose?: () => void;
   children?: React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState<ExpenseFormState, FormData>(
@@ -68,17 +71,26 @@ export default function ExpenseForm({
     {},
   );
   const { online, enqueue } = useOfflineQueue();
-  const router = useRouter();
   const [offlineError, setOfflineError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  // When we can't reach the server, don't let the server action run — build the
-  // same RPC payload client-side, queue it, and show it optimistically. The
-  // queued write replays (idempotently, by client_token) once we reconnect.
-  // Only new expenses are queued; editing an existing one needs the server.
-  async function handleOfflineSubmit(e: React.FormEvent<HTMLFormElement>) {
-    if (online || initial) return; // let the server action run
+  // Adding a NEW expense always goes through the offline queue: build the same
+  // RPC payload client-side, enqueue it (idempotent by client_token), and let
+  // the provider flush it immediately when online. This is what lets the form
+  // live in an overlay with no navigation to open or close — and it makes
+  // online and offline add behave identically. Editing an existing expense
+  // still uses the server action, and is blocked while offline.
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (initial) {
+      if (!online) {
+        e.preventDefault();
+        setOfflineError("You can edit this expense once you're back online.");
+      }
+      return; // online edit: let the server action run
+    }
     e.preventDefault();
     setOfflineError(null);
+    setSubmitting(true);
     const fd = new FormData(e.currentTarget);
     const cur = String(fd.get("currency") ?? "") as CurrencyCode;
     const manualRate = String(fd.get("exchange_rate") ?? "").trim();
@@ -107,10 +119,12 @@ export default function ExpenseForm({
     });
     if ("error" in result) {
       setOfflineError(result.error);
+      setSubmitting(false);
       return;
     }
     await enqueue(result.write);
-    router.push(`/trips/${tripId}/home`);
+    setSubmitting(false);
+    onClose?.(); // close the overlay; the optimistic/synced row shows behind it
   }
 
   const [amount, setAmount] = useState(initial?.amount ?? "");
@@ -307,7 +321,7 @@ export default function ExpenseForm({
             : null;
 
   return (
-    <form action={formAction} onSubmit={handleOfflineSubmit} className="space-y-5">
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-5">
       <input type="hidden" name="trip_id" value={tripId} />
       <input type="hidden" name="client_token" value={clientToken} />
       {initial ? (
@@ -589,14 +603,28 @@ export default function ExpenseForm({
           <p className="mb-2 text-center text-xs text-gray-400">{blockReason}</p>
         ) : null}
         <div className="flex gap-2">
-          <Link
-            href={onCancelHref}
-            className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
+            >
+              Cancel
+            </button>
+          ) : (
+            <Link
+              href={onCancelHref ?? "/trips"}
+              className="liquid-glass flex-1 rounded-lg border border-white/20 px-6 py-3 text-center font-medium text-white transition-colors hover:bg-white hover:text-black"
+            >
+              Cancel
+            </Link>
+          )}
+          <PrimaryButton
+            type="submit"
+            disabled={!canSubmit || submitting}
+            className="flex-1"
           >
-            Cancel
-          </Link>
-          <PrimaryButton type="submit" disabled={!canSubmit} className="flex-1">
-            {pending ? "Saving…" : submitLabel}
+            {pending || submitting ? "Saving…" : submitLabel}
           </PrimaryButton>
         </div>
       </div>
