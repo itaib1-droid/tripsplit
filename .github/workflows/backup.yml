@@ -1,0 +1,73 @@
+name: Backup
+
+# Scheduled logical backup of the database, so it runs whether or not anyone
+# remembers to. Needs a SUPABASE_DB_URL repo secret pointing at a READ-ONLY
+# role that has BYPASSRLS (see README "Backups & recovery") — without BYPASSRLS
+# the RLS policies hide every row and the backup is silently empty.
+#
+# The dump is uploaded as a workflow artifact. NOTE: artifacts are readable by
+# anyone with access to this (private) repo. If that is not acceptable for real
+# expense data, switch the upload step to push to private object storage
+# (S3 / R2 / GCS) instead — see the commented block below.
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily at 03:17 UTC
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip if no DB URL configured
+        id: gate
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "SUPABASE_DB_URL secret not set — skipping backup. Add it to enable."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # pg_dump's major version must be >= the server's. Install 17 (newest),
+      # which works against any current Supabase Postgres (15-17).
+      - name: Install pg_dump 17
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump database
+        if: steps.gate.outputs.run == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash scripts/backup.sh backups
+
+      - name: Upload backup artifact
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tripsplit-db-backup-${{ github.run_id }}
+          path: backups/*.sql.gz
+          retention-days: 30 # explicit; max 90 on a private repo. Adjust to taste.
+          if-no-files-found: error
+
+      # --- Private object storage alternative (preferred for real data) ------
+      # Replace the "Upload backup artifact" step above with an upload to a
+      # private bucket, so the dump never lives in repo-readable artifacts:
+      #
+      #   - name: Upload to private storage
+      #     env:
+      #       AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_KEY }}
+      #       AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET }}
+      #       AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION }}
+      #     run: aws s3 cp backups/ s3://your-private-bucket/tripsplit/ --recursive
+      #
+      # For Cloudflare R2 set AWS_ENDPOINT_URL_S3 to your R2 endpoint. Tell me
+      # which provider and I'll wire the exact step + required secrets.

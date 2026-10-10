@@ -164,19 +164,37 @@ seeds two confirmed accounts (`daniel`/`maya@example.com` / `tripsplit123`).
 
 ## Backups & recovery
 
-Supabase's free tier has no point-in-time recovery, so take logical backups —
-always before a risky migration, and ideally on a schedule:
+Supabase's free tier has no point-in-time recovery, so take logical backups.
+Run manually before a risky migration, and on a schedule via
+`.github/workflows/backup.yml` (daily; uploads a gzipped dump as a 30-day
+artifact). The restore path is tested in CI-adjacent checks and by hand:
+dump → restore into a fresh DB → row counts match.
 
 ```bash
-export SUPABASE_DB_URL="postgresql://postgres:<pw>@db.<ref>.supabase.co:5432/postgres"
+export SUPABASE_DB_URL="postgresql://backup_ro:<pw>@db.<ref>.supabase.co:5432/postgres"
 ./scripts/backup.sh            # -> backups/tripsplit-<stamp>.sql.gz (git-ignored)
-```
 
-Restore into a database you control (never blind-restore over production):
-
-```bash
+# Restore into a database you control (never blind-restore over production):
 gunzip -c backups/tripsplit-<stamp>.sql.gz | psql "<target-db-url>"
 ```
+
+**The backup role must be read-only AND have `BYPASSRLS`** — our money tables
+have RLS enabled, and a plain read-only role sees zero rows through the
+policies, producing a silently-empty backup. Create it once in the Supabase SQL
+editor, then put *its* connection string in the `SUPABASE_DB_URL` secret:
+
+```sql
+create role backup_ro with login password '<strong-password>' bypassrls;
+grant connect on database postgres to backup_ro;
+grant usage on schema public to backup_ro;
+grant select on all tables in schema public to backup_ro;
+alter default privileges in schema public grant select on tables to backup_ro;
+-- read-only: no insert/update/delete granted.
+```
+
+> **Artifact visibility:** workflow artifacts are readable by anyone with repo
+> access. For real expense data, push the dump to private object storage
+> instead — `backup.yml` has a commented S3/R2 step to switch to.
 
 ## Offline (PWA)
 
