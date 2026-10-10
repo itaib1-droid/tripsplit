@@ -185,7 +185,12 @@ export default function OfflineQueueProvider({
     async (write: QueuedWrite) => {
       await putWrite(write);
       await refreshState();
-      // Maybe we're actually online — confirm and flush immediately if so.
+      // If the OS says we're offline, trust it — don't wait on a doomed probe.
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setOnline(false);
+        return;
+      }
+      // Otherwise confirm with a real probe and flush immediately if reachable.
       const ok = await probeHealth();
       setOnline(ok);
       if (ok) flush();

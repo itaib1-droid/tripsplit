@@ -25,15 +25,15 @@ test.describe("core journey", () => {
     await login(page, "daniel");
     await openTrip(page, "Bali 2026");
 
-    // Add.
-    await page.getByRole("link", { name: "Add expense" }).click();
-    await expect(page).toHaveURL(/\/expenses\/new/);
-    await page.locator('input[name="description"]').fill("Taxi to airport");
-    await page.locator('input[name="amount"]').fill("100");
+    // Add via the overlay (the FAB opens a drawer — no navigation).
     await page.getByRole("button", { name: "Add expense" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add expense" });
+    await dialog.locator('input[name="description"]').fill("Taxi to airport");
+    await dialog.locator('input[name="amount"]').fill("100");
+    await dialog.getByRole("button", { name: "Add expense" }).click();
 
-    await expect(page).toHaveURL(/\/home/, { timeout: 30_000 });
-    await expect(expenseRow(page, "Taxi to airport")).toBeVisible();
+    // Online: the write flushes immediately and the row appears on Home.
+    await expect(expenseRow(page, "Taxi to airport")).toBeVisible({ timeout: 30_000 });
 
     // Open it from the full expenses list and delete it.
     await page.goto(page.url().replace(/\/home.*$/, "/expenses"));
