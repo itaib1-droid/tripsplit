@@ -57,7 +57,7 @@ export default function AddExpenseOverlay({
             role="dialog"
             aria-label="Add expense"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-white/10 bg-black px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-white/10 bg-black px-4 pb-0 pt-5"
           >
             <h1
               className="mb-4 text-2xl font-normal"

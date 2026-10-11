@@ -598,7 +598,9 @@ export default function ExpenseForm({
       {/* Pinned above the bottom nav: on a long form the primary action must
           never be something you have to scroll to find, or worse, something
           the nav is sitting on top of. */}
-      <div className="app-actions -mx-4 mt-6 border-t border-white/10 bg-black/85 px-4 py-3 backdrop-blur">
+      <div
+        className={`${onClose ? "sticky bottom-0" : "app-actions"} -mx-4 mt-6 border-t border-white/10 bg-black/85 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur`}
+      >
         {blockReason && !pending ? (
           <p className="mb-2 text-center text-xs text-gray-400">{blockReason}</p>
         ) : null}
