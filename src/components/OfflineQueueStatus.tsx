@@ -14,7 +14,10 @@ export default function OfflineQueueStatus() {
 
   return (
     <div
-      className="fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[55] flex flex-col items-center gap-2 px-4"
+      // Above the FAB (bottom-24) so it never overlaps it, and pointer-events
+      // off so the container can never intercept a tap meant for the button
+      // beneath it; the interactive bits below opt back in.
+      className="pointer-events-none fixed inset-x-0 bottom-44 z-[55] flex flex-col items-center gap-2 px-4"
       role="status"
       aria-live="polite"
     >
@@ -35,7 +38,7 @@ export default function OfflineQueueStatus() {
         <div
           key={w.clientToken}
           data-testid="queued-failed"
-          className="flex w-full max-w-md flex-col gap-1 rounded-xl border border-red-400/40 bg-red-500/15 px-4 py-2 text-sm text-red-100 backdrop-blur"
+          className="pointer-events-auto flex w-full max-w-md flex-col gap-1 rounded-xl border border-red-400/40 bg-red-500/15 px-4 py-2 text-sm text-red-100 backdrop-blur"
         >
           <span className="truncate">
             Couldn’t save “{w.description}”

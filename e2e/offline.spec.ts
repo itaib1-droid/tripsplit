@@ -19,39 +19,42 @@ async function addExpenseInOverlay(page: Page, description: string, amount: stri
 test.describe("offline write queue", () => {
   // S1 — the gate: offline add syncs exactly once on reconnect.
   test("S1: an offline add syncs exactly once", async ({ page, context }) => {
+    const label = `Offline taxi ${Date.now()}`;
     await login(page, "daniel");
     await openTrip(page, "Bali 2026"); // warm page, online
 
     await context.setOffline(true);
-    await addExpenseInOverlay(page, "Offline taxi", "100");
+    await addExpenseInOverlay(page, label, "100");
 
     // Optimistically queued, not yet a real row.
-    await expect(page.getByTestId("queued-pending")).toContainText("Offline taxi");
-    await expect(expenseRow(page, "Offline taxi")).toHaveCount(0);
+    await expect(page.getByTestId("queued-pending")).toContainText(label);
+    await expect(expenseRow(page, label)).toHaveCount(0);
 
     // Reconnect — the provider's health probe succeeds and the queue flushes.
     await context.setOffline(false);
-    await expect(expenseRow(page, "Offline taxi")).toBeVisible({ timeout: 30_000 });
+    await expect(expenseRow(page, label)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("queued-pending")).toHaveCount(0);
 
     // Exactly one — the idempotency token means no duplicate on a fresh load.
     await page.reload();
-    await expect(expenseRow(page, "Offline taxi")).toHaveCount(1);
+    await expect(expenseRow(page, label)).toHaveCount(1);
   });
 
   // S2 — two expenses queued offline both sync.
   test("S2: two offline expenses both sync", async ({ page, context }) => {
+    const a = `Offline A ${Date.now()}`;
+    const b = `Offline B ${Date.now()}`;
     await login(page, "daniel");
     await openTrip(page, "Bali 2026");
 
     await context.setOffline(true);
-    await addExpenseInOverlay(page, "Offline A", "11");
-    await addExpenseInOverlay(page, "Offline B", "22");
+    await addExpenseInOverlay(page, a, "11");
+    await addExpenseInOverlay(page, b, "22");
     await expect(page.getByTestId("queued-pending")).toHaveCount(2);
 
     await context.setOffline(false);
-    await expect(expenseRow(page, "Offline A")).toBeVisible({ timeout: 30_000 });
-    await expect(expenseRow(page, "Offline B")).toBeVisible({ timeout: 30_000 });
+    await expect(expenseRow(page, a)).toBeVisible({ timeout: 30_000 });
+    await expect(expenseRow(page, b)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("queued-pending")).toHaveCount(0);
   });
 
@@ -62,13 +65,14 @@ test.describe("offline write queue", () => {
     page,
     context,
   }) => {
+    const label = `Survives refresh ${Date.now()}`;
     await login(page, "daniel");
     await openTrip(page, "Bali 2026");
     const homeUrl = page.url();
 
     await context.setOffline(true);
-    await addExpenseInOverlay(page, "Survives refresh", "33");
-    await expect(page.getByTestId("queued-pending")).toContainText("Survives refresh");
+    await addExpenseInOverlay(page, label, "33");
+    await expect(page.getByTestId("queued-pending")).toContainText(label);
 
     // Refresh while still offline. The shell may not render (offline.html), but
     // the queued write is in IndexedDB.
@@ -77,6 +81,6 @@ test.describe("offline write queue", () => {
     // Reconnect and load the app again — the surviving write replays.
     await context.setOffline(false);
     await page.goto(homeUrl);
-    await expect(expenseRow(page, "Survives refresh")).toBeVisible({ timeout: 30_000 });
+    await expect(expenseRow(page, label)).toBeVisible({ timeout: 30_000 });
   });
 });

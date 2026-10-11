@@ -22,11 +22,12 @@ test("an expense one partner adds shows up for the other in realtime", async ({
 
     const label = `Realtime ${Date.now()}`;
 
-    await daniel.getByRole("link", { name: "Add expense" }).click();
-    await daniel.locator('input[name="description"]').fill(label);
-    await daniel.locator('input[name="amount"]').fill("42");
     await daniel.getByRole("button", { name: "Add expense" }).click();
-    await expect(daniel).toHaveURL(/\/home/, { timeout: 30_000 });
+    const dialog = daniel.getByRole("dialog", { name: "Add expense" });
+    await dialog.locator('input[name="description"]').fill(label);
+    await dialog.locator('input[name="amount"]').fill("42");
+    await dialog.getByRole("button", { name: "Add expense" }).click();
+    await expect(dialog).toBeHidden({ timeout: 30_000 });
 
     // Maya never reloaded — realtime brings the new row to her Home. The label
     // shows in both the expense list and the activity feed, so scope to the
