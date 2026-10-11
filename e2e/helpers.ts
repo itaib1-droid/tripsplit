@@ -23,13 +23,14 @@ export async function login(
 export async function openTrip(page: Page, name: string) {
   await page.getByRole("link", { name: new RegExp(name) }).first().click();
   await expect(page).toHaveURL(/\/trips\/[^/]+\/home/, { timeout: 30_000 });
-  // Wait for the add-expense FAB and for the page to settle, so tests that cut
-  // the network next don't do it mid-load (a failed in-flight RSC/prefetch
-  // fetch can swap in the error boundary, which has no FAB).
+  // Wait for the add-expense FAB to render before returning, so tests that cut
+  // the network next aren't doing it mid-load (the earlier flake: openTrip only
+  // waited for the URL, so on a slow runner setOffline could land before the
+  // page — and its FAB — had rendered). Not networkidle: RealtimeSync holds a
+  // WebSocket open, so it never settles.
   await expect(page.getByRole("button", { name: "Add expense" })).toBeVisible({
     timeout: 30_000,
   });
-  await page.waitForLoadState("networkidle").catch(() => {});
 }
 
 /** The local Mailpit inbox the Supabase stack delivers auth emails to. */
