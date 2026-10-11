@@ -43,6 +43,7 @@ describe("classifyFailure", () => {
   it("treats integrity, RLS and business-rule rejections as permanent", () => {
     expect(classifyFailure({ code: "23514" })).toBe("permanent"); // check violation
     expect(classifyFailure({ code: "23503" })).toBe("permanent"); // fk violation
+    expect(classifyFailure({ code: "22P02" })).toBe("permanent"); // invalid uuid/data
     expect(classifyFailure({ code: "42501" })).toBe("permanent"); // insufficient priv
     expect(classifyFailure({ message: "You are not a member of this trip" })).toBe("permanent");
     expect(classifyFailure({ message: "Splits total 90.00 but the expense is 100.00" })).toBe("permanent");

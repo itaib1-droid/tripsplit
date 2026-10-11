@@ -43,7 +43,10 @@ export type ReplayError = {
   status?: number;
 } | null | undefined;
 
-const PG_INTEGRITY = /^23\d{3}$/; // integrity_constraint_violation class
+// Postgres SQLSTATE classes that never succeed on retry: 22 (data exception,
+// e.g. invalid uuid/numeric) and 23 (integrity constraint violation). SQLSTATE
+// codes are 5 chars and not all digits (e.g. 22P02), so match the class prefix.
+const PG_PERMANENT = /^2[23][0-9A-Z]{3}$/;
 const PERMANENT_MESSAGE =
   /not a member|no longer exists|does not exist|splits? total|two different people|row-level security|permission denied|base currency/i;
 const AUTH_MESSAGE = /jwt|token.*expir|expir.*token|not authenticated|invalid.*claim/i;
@@ -66,7 +69,7 @@ export function classifyFailure(err: ReplayError): FailureClass {
 
   // Postgres integrity violations, RLS denial, and our own business guards
   // (raised as P0001 with a specific message) are never going to succeed.
-  if (PG_INTEGRITY.test(code) || code === "42501" || PERMANENT_MESSAGE.test(msg)) {
+  if (PG_PERMANENT.test(code) || code === "42501" || PERMANENT_MESSAGE.test(msg)) {
     return "permanent";
   }
   // Other explicit 4xx (bad request) are permanent; 408/429 are not.
