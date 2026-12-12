@@ -1,14 +1,22 @@
 name: Backup
 
 # Scheduled logical backup of the database, so it runs whether or not anyone
-# remembers to. Needs a SUPABASE_DB_URL repo secret pointing at a READ-ONLY
-# role that has BYPASSRLS (see README "Backups & recovery") — without BYPASSRLS
-# the RLS policies hide every row and the backup is silently empty.
+# remembers to.
 #
-# The dump is uploaded as a workflow artifact. NOTE: artifacts are readable by
-# anyone with access to this (private) repo. If that is not acceptable for real
-# expense data, switch the upload step to push to private object storage
-# (S3 / R2 / GCS) instead — see the commented block below.
+# Needs two repo secrets:
+#   SUPABASE_DB_URL     connection string for a READ-ONLY role that has
+#                       BYPASSRLS (see README "Backups & recovery"). Without
+#                       BYPASSRLS the RLS policies hide every row and the
+#                       backup is silently empty.
+#   BACKUP_PASSPHRASE   long random passphrase. The dump is encrypted with it
+#                       (GPG, AES-256) before it leaves the runner. Keep a copy
+#                       somewhere safe outside GitHub: without it the backups
+#                       cannot be restored.
+#
+# This repository is public, and workflow artifacts of a public repository can
+# be downloaded by anyone signed in to GitHub. So the plaintext dump is never
+# uploaded: only the encrypted .gpg file is, and the job refuses to run without
+# a passphrase. If either secret is missing the backup is skipped.
 on:
   schedule:
     - cron: "17 3 * * *" # daily at 03:17 UTC
@@ -20,13 +28,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip if no DB URL configured
+      - name: Skip unless both secrets are configured
         id: gate
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "SUPABASE_DB_URL secret not set — skipping backup. Add it to enable."
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "SUPABASE_DB_URL and BACKUP_PASSPHRASE must both be set — skipping backup."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -49,25 +58,40 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: bash scripts/backup.sh backups
 
-      - name: Upload backup artifact
+      - name: Encrypt dump and delete the plaintext
+        if: steps.gate.outputs.run == 'true'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          for f in backups/*.sql.gz; do
+            gpg --batch --yes --pinentry-mode loopback \
+                --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+                --output "$f.gpg" "$f" <<< "$BACKUP_PASSPHRASE"
+            shred -u "$f" 2>/dev/null || rm -f "$f"
+          done
+          if ls backups/*.sql.gz >/dev/null 2>&1; then
+            echo "::error::Plaintext dump still present — refusing to upload."; exit 1
+          fi
+          ls -l backups/
+
+      - name: Upload encrypted backup artifact
         if: steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: tripsplit-db-backup-${{ github.run_id }}
-          path: backups/*.sql.gz
-          retention-days: 30 # explicit; max 90 on a private repo. Adjust to taste.
+          path: backups/*.sql.gz.gpg
+          retention-days: 14
           if-no-files-found: error
 
-      # --- Private object storage alternative (preferred for real data) ------
-      # Replace the "Upload backup artifact" step above with an upload to a
-      # private bucket, so the dump never lives in repo-readable artifacts:
+      # --- Optional: private object storage instead of artifacts -------------
+      # To keep backups off GitHub entirely, replace the upload step above with
+      # an upload of the same .gpg files to a private bucket (S3, Cloudflare R2,
+      # GCS). Keep the encryption step either way.
       #
       #   - name: Upload to private storage
       #     env:
       #       AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_KEY }}
       #       AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET }}
       #       AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION }}
-      #     run: aws s3 cp backups/ s3://your-private-bucket/tripsplit/ --recursive
-      #
-      # For Cloudflare R2 set AWS_ENDPOINT_URL_S3 to your R2 endpoint. Tell me
-      # which provider and I'll wire the exact step + required secrets.
+      #     run: aws s3 cp backups/ s3://your-private-bucket/tripsplit/ --recursive --exclude "*" --include "*.gpg"
