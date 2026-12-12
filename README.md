@@ -3,7 +3,27 @@
 Expense splitting for exactly two people on a trip. Mobile-first, installable
 PWA — open it and know within a second **who owes whom and how much**.
 
-Built to the spec in [`docs/spec.md`](docs/spec.md).
+I built it for myself and a travel partner, and we use it on our trips. It is
+built to the spec in [`docs/spec.md`](docs/spec.md), and the decisions along the
+way are recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Highlights
+
+- **Correct money, always.** Amounts are integers in minor units end to end,
+  with BigInt-backed currency conversion and largest-remainder splitting, so a
+  split always adds up to the total. Property-based tests (fast-check) check
+  those laws for any input.
+- **Integrity in the database, not just the UI.** Postgres constraints,
+  triggers and Row Level Security make sure each partnership only sees its own
+  trips and that balances can't drift.
+- **Real-time and offline.** Both partners see changes live (Supabase
+  Realtime). Expenses added offline are queued in IndexedDB and replayed when
+  the connection returns.
+- **Tested at every layer.** Unit and property tests, SQL assertion suites
+  against a real Postgres, and Playwright end-to-end tests (including a
+  two-browser realtime test), all running in GitHub Actions CI.
+- **Production basics.** Sentry error reporting, a health endpoint with uptime
+  checks, structured logs, and scheduled encrypted database backups.
 
 ---
 
@@ -48,16 +68,9 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 ### 3. Run the migrations
 
-In the Supabase dashboard, open the **SQL Editor** and run these in order:
-
-```
-supabase/migrations/0001_schema.sql
-supabase/migrations/0002_integrity.sql
-supabase/migrations/0003_activity.sql
-supabase/migrations/0004_policies.sql
-supabase/migrations/0005_rpc.sql
-supabase/migrations/0006_realtime.sql
-```
+In the Supabase dashboard, open the **SQL Editor** and run every file in
+`supabase/migrations/` in numeric order (`0001_schema.sql` through
+`0015_money_integrity.sql`).
 
 ### 4. Optional: seed sample data
 
@@ -166,9 +179,13 @@ seeds two confirmed accounts (`daniel`/`maya@example.com` / `tripsplit123`).
 
 Supabase's free tier has no point-in-time recovery, so take logical backups.
 Run manually before a risky migration, and on a schedule via
-`.github/workflows/backup.yml` (daily; uploads a gzipped dump as a 30-day
-artifact). The restore path is tested in CI-adjacent checks and by hand:
-dump → restore into a fresh DB → row counts match.
+`.github/workflows/backup.yml` (daily). The scheduled job encrypts the dump
+with GPG (AES-256) before storing it as a 14-day artifact, and never uploads
+the plaintext. It needs two repo secrets, `SUPABASE_DB_URL` and
+`BACKUP_PASSPHRASE`, and skips itself if either is missing. Keep the
+passphrase somewhere safe outside GitHub: without it a backup can't be restored.
+The restore path is tested by hand: dump → restore into a fresh DB → row
+counts match.
 
 ```bash
 export SUPABASE_DB_URL="postgresql://backup_ro:<pw>@db.<ref>.supabase.co:5432/postgres"
@@ -176,6 +193,9 @@ export SUPABASE_DB_URL="postgresql://backup_ro:<pw>@db.<ref>.supabase.co:5432/po
 
 # Restore into a database you control (never blind-restore over production):
 gunzip -c backups/tripsplit-<stamp>.sql.gz | psql "<target-db-url>"
+
+# Restoring a backup downloaded from the workflow (encrypted):
+gpg --decrypt tripsplit-<stamp>.sql.gz.gpg | gunzip | psql "<target-db-url>"
 ```
 
 **The backup role must be read-only AND have `BYPASSRLS`** — our money tables
@@ -192,16 +212,19 @@ alter default privileges in schema public grant select on tables to backup_ro;
 -- read-only: no insert/update/delete granted.
 ```
 
-> **Artifact visibility:** workflow artifacts are readable by anyone with repo
-> access. For real expense data, push the dump to private object storage
-> instead — `backup.yml` has a commented S3/R2 step to switch to.
+> **Artifact visibility:** artifacts of a public repository can be downloaded
+> by anyone signed in to GitHub, which is why only the encrypted file is
+> uploaded. To keep backups off GitHub entirely, `backup.yml` has a commented
+> step that sends the same encrypted file to a private S3 or R2 bucket.
 
 ## Offline (PWA)
 
 Installable, and offline-aware: an `OfflineBanner` appears when the connection
 drops, and the service worker serves `public/offline.html` for navigations that
 can't reach the network. Reads are always live — no stale balance is ever
-served from cache. (An offline *write* queue is a planned follow-up.)
+served from cache. Expenses added while offline go into an IndexedDB write
+queue and are replayed when the connection comes back (see
+`e2e/offline-queue.scenarios.md` for the scenarios it's tested against).
 
 ## Environments
 
@@ -210,19 +233,6 @@ For a staging environment, create a **second** Supabase project and point
 Vercel's Preview environment variables at it, so preview deployments never touch
 production data. Keep `NEXT_PUBLIC_SITE_URL` and the Supabase redirect-URL
 allowlist in sync per environment.
-
----
-
-## Placeholders to swap before launch
-
-Both are flagged as placeholders in the spec itself:
-
-1. **Hero background video** — `public/hero.mp4` is not in the repo. Drop a
-   short, rights-cleared travel clip there and it plays with no code change.
-   Until then a gradient shows through the empty `<video>`.
-2. **Hero copy** — the headline, subheading and tag in
-   `src/components/Hero.tsx` are the spec's placeholder wording. Swap the
-   strings; keep the classes and animation timings exactly as they are.
 
 ---
 
